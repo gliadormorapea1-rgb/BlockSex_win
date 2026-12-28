@@ -1,0 +1,3950 @@
+#!/usr/bin/env bash
+# إعادة التشغيل باستخدام bash تلقائيًا إذا تم الاستدعاء بـ sh
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+# ==============================================================================
+# حصن فيدورا (Hisn Fedora) — مثبّت الحظر الصارم ومضاد الـ VPN لنظام Fedora Linux
+# التشغيل: sudo bash install-hisn-fedora.sh
+# متوافق مع: Fedora 39 / 40 / 41 / 42 Workstation & Server (متوافق مع firewalld + SELinux + Btrfs)
+# ==============================================================================
+set -euo pipefail
+
+if [[ ${EUID} -ne 0 ]]; then
+  echo "✗ يرجى تشغيل المثبّت بصلاحيات المشرف: sudo bash install-hisn-fedora.sh"
+  exit 1
+fi
+
+echo "=== بدء تثبيت حصن فيدورا (فيدورا ورك ستيشن — الحماية الصارمة) ==="
+
+echo "[1/8] التحقق من توفر الحزم المطلوبة عبر dnf..."
+MISSING_PKGS=""
+for pkg in nftables python3 python3-gobject gtk3 webkit2gtk4.1 e2fsprogs NetworkManager policycoreutils google-noto-sans-arabic-fonts libnotify libayatana-appindicator-gtk3; do
+  if ! rpm -q "$pkg" >/dev/null 2>&1; then
+    MISSING_PKGS="${MISSING_PKGS} ${pkg}"
+  fi
+done
+if [[ -n "${MISSING_PKGS}" ]]; then
+  echo "  جاري تثبيت:${MISSING_PKGS}"
+  dnf install -y ${MISSING_PKGS} || echo "  ⚠ تعذّر تثبيت بعض الحزم الاختيارية، سيتابع التثبيت."
+fi
+
+# إزالة القفل السابق إن وجد قبل التحديث
+for f in /etc/hosts /etc/hisn-fedora/policy.json /etc/hisn-fedora/hosts.hisn /etc/nftables.d/hisn.nft /etc/systemd/resolved.conf.d/hisn-dns.conf /etc/NetworkManager/dnsmasq.d/hisn-block.conf /etc/opt/chrome/policies/managed/hisn.json /etc/chromium/policies/managed/hisn.json /etc/brave/policies/managed/hisn.json /etc/firefox/policies/policies.json /usr/lib64/firefox/distribution/policies.json /usr/local/bin/hisn-daemon.py; do
+  chattr -i "$f" 2>/dev/null || true
+done
+
+echo "[2/8] إنشاء المجلدات وحفظ السياسة المشفّرة..."
+mkdir -p /etc/hisn-fedora /var/lib/hisn-fedora /etc/nftables.d /etc/systemd/resolved.conf.d /etc/NetworkManager/dnsmasq.d /etc/dnsmasq.d
+mkdir -p /etc/opt/chrome/policies/managed /etc/chromium/policies/managed /etc/brave/policies/managed /etc/firefox/policies
+
+if [[ ! -f /etc/hisn-fedora/hosts.orig ]]; then
+  cp /etc/hosts /etc/hisn-fedora/hosts.orig
+fi
+
+cat << 'HISN_POLICY_EOF' > /etc/hisn-fedora/policy.json
+{
+  "version": "1.2.0",
+  "profileName": "فيدورا ورك ستيشن — الحماية الصارمة",
+  "updatedAt": "2026-12-23T14:32:11.477Z",
+  "strictModeActive": true,
+  "adminAuth": {
+    "algorithm": "PBKDF2-HMAC-SHA256",
+    "iterations": 120000,
+    "saltHex": "",
+    "hashHex": "",
+    "recoveryHashHex": "",
+    "hasPassword": false
+  },
+  "sites": [
+    {
+      "id": "site-1798033052850-4an9",
+      "domain": "protonvpn.com",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-55kl",
+      "domain": "nordvpn.com",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-1kof",
+      "domain": "expressvpn.com",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-6cla",
+      "domain": "mullvad.net",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-odfn",
+      "domain": "windscribe.com",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-cw89",
+      "domain": "surfshark.com",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-516t",
+      "domain": "psiphon.ca",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1798033052850-wcic",
+      "domain": "torproject.org",
+      "category": "custom",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-1",
+      "domain": "facebook.com",
+      "category": "social",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true,
+      "note": "حظر دائم على مدار اليوم"
+    },
+    {
+      "id": "site-2",
+      "domain": "instagram.com",
+      "category": "social",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-3",
+      "domain": "tiktok.com",
+      "category": "video",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true
+    },
+    {
+      "id": "site-4",
+      "domain": "youtube.com",
+      "category": "video",
+      "enabled": true,
+      "mode": "budget",
+      "dailyLimitMinutes": 30,
+      "usedTodayMinutes": 18,
+      "includeSubdomains": true,
+      "note": "سماح 30 دقيقة يوميًا ثم حظر صارم"
+    },
+    {
+      "id": "site-5",
+      "domain": "x.com",
+      "category": "social",
+      "enabled": true,
+      "mode": "schedule",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "includeSubdomains": true,
+      "note": "محظور أثناء جداول العمل والدراسة"
+    },
+    {
+      "id": "site-6",
+      "domain": "reddit.com",
+      "category": "news",
+      "enabled": true,
+      "mode": "budget",
+      "dailyLimitMinutes": 20,
+      "usedTodayMinutes": 20,
+      "includeSubdomains": true
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-1",
+      "name": "ستيم (Steam)",
+      "processName": "steam",
+      "flatpakId": "com.valvesoftware.Steam",
+      "packageType": "flatpak",
+      "category": "gaming",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "enforceMask": true
+    },
+    {
+      "id": "app-2",
+      "name": "ديسكورد (Discord)",
+      "processName": "discord",
+      "flatpakId": "com.discordapp.Discord",
+      "packageType": "flatpak",
+      "category": "social",
+      "enabled": true,
+      "mode": "schedule",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "enforceMask": false
+    },
+    {
+      "id": "app-3",
+      "name": "لوتريس (Lutris)",
+      "processName": "lutris",
+      "packageType": "rpm",
+      "category": "gaming",
+      "enabled": true,
+      "mode": "always",
+      "dailyLimitMinutes": 0,
+      "usedTodayMinutes": 0,
+      "enforceMask": true
+    },
+    {
+      "id": "app-4",
+      "name": "تيليجرام ديسكتوب",
+      "processName": "telegram-desktop",
+      "flatpakId": "org.telegram.desktop",
+      "packageType": "flatpak",
+      "category": "social",
+      "enabled": true,
+      "mode": "budget",
+      "dailyLimitMinutes": 45,
+      "usedTodayMinutes": 12,
+      "enforceMask": false
+    }
+  ],
+  "hardLockReason": "",
+  "sleepLockStart": "23:00",
+  "sleepLockEnd": "06:00",
+  "earnTimeFocusMinutes": 50,
+  "earnTimeRewardMinutes": 10,
+  "earnedRewardMinutes": 0,
+  "vpn": {
+    "blockOpenVpn": true,
+    "blockWireGuard": true,
+    "blockIpsec": true,
+    "blockPptpL2tp": true,
+    "blockDohDot": true,
+    "blockProxyExtensions": true,
+    "blockBrowserVpnFlags": true,
+    "killTunnelInterfaces": true,
+    "enforceWildcardDns": true,
+    "enforceKernelNftables": true,
+    "extraBlockedPorts": [
+      8080,
+      1080,
+      3128
+    ],
+    "blockedInterfaces": [
+      "tun",
+      "tap",
+      "wg",
+      "ppp",
+      "proton",
+      "nordlynx",
+      "mullvad"
+    ]
+  },
+  "tamper": {
+    "immutableConfigs": true,
+    "systemdWatchdog": true,
+    "polkitLock": true,
+    "selinuxEnforce": true,
+    "cooldownMinutes": 15,
+    "blockFlatpakBypass": true,
+    "preventHostsEdit": true,
+    "lockDuringFocus": true
+  },
+  "schedules": [
+    {
+      "id": "sch-1",
+      "name": "فترة العمل العميق الصباحية",
+      "mode": "focus",
+      "startTime": "08:30",
+      "endTime": "12:30",
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "enabled": true,
+      "strictLockDuringSlot": true
+    },
+    {
+      "id": "sch-2",
+      "name": "مذاكرة ومشاريع مسائية",
+      "mode": "study",
+      "startTime": "16:00",
+      "endTime": "19:30",
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "enabled": true,
+      "strictLockDuringSlot": true
+    },
+    {
+      "id": "sch-3",
+      "name": "حماية النوم ليلاً",
+      "mode": "strict",
+      "startTime": "23:00",
+      "endTime": "06:00",
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "enabled": true,
+      "strictLockDuringSlot": true
+    }
+  ],
+  "pomodoroFocusMinutes": 50,
+  "pomodoroBreakMinutes": 10
+}
+HISN_POLICY_EOF
+chmod 600 /etc/hisn-fedora/policy.json
+
+cat << 'HISN_PUBVIEW_EOF' > /etc/hisn-fedora/public-view.json
+{
+  "version": "1.2.0",
+  "profileName": "فيدورا ورك ستيشن — الحماية الصارمة",
+  "updatedAt": "2026-12-23T14:32:11.477Z",
+  "strictModeActive": true,
+  "hardLockReason": "",
+  "sleepLockStart": "23:00",
+  "sleepLockEnd": "06:00",
+  "earnTimeFocusMinutes": 50,
+  "earnTimeRewardMinutes": 10,
+  "earnedRewardMinutes": 0,
+  "sites": [
+    {
+      "domain": "protonvpn.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "nordvpn.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "expressvpn.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "mullvad.net",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "windscribe.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "surfshark.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "psiphon.ca",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "torproject.org",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "facebook.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "instagram.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "tiktok.com",
+      "mode": "always",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "youtube.com",
+      "mode": "budget",
+      "enabled": true,
+      "dailyLimitMinutes": 30
+    },
+    {
+      "domain": "x.com",
+      "mode": "schedule",
+      "enabled": true,
+      "dailyLimitMinutes": 0
+    },
+    {
+      "domain": "reddit.com",
+      "mode": "budget",
+      "enabled": true,
+      "dailyLimitMinutes": 20
+    }
+  ],
+  "apps": [
+    {
+      "name": "ستيم (Steam)",
+      "processName": "steam",
+      "flatpakId": "com.valvesoftware.Steam",
+      "mode": "always",
+      "enabled": true
+    },
+    {
+      "name": "ديسكورد (Discord)",
+      "processName": "discord",
+      "flatpakId": "com.discordapp.Discord",
+      "mode": "schedule",
+      "enabled": true
+    },
+    {
+      "name": "لوتريس (Lutris)",
+      "processName": "lutris",
+      "mode": "always",
+      "enabled": true
+    },
+    {
+      "name": "تيليجرام ديسكتوب",
+      "processName": "telegram-desktop",
+      "flatpakId": "org.telegram.desktop",
+      "mode": "budget",
+      "enabled": true
+    }
+  ]
+}
+HISN_PUBVIEW_EOF
+chmod 644 /etc/hisn-fedora/public-view.json
+
+echo "[3/8] تطبيق حظر /etc/hosts وإعدادات systemd-resolved (بدون تعارض منفذ 53)..."
+{
+  cat /etc/hisn-fedora/hosts.orig
+  echo ""
+  echo "# --- BEGIN HISN FEDORA BLOCKLIST ---"
+  cat << 'HISN_HOSTS_EOF'
+0.0.0.0 expressvpn.com
+0.0.0.0 www.expressvpn.com
+:: expressvpn.com
+0.0.0.0 facebook.com
+0.0.0.0 www.facebook.com
+:: facebook.com
+0.0.0.0 instagram.com
+0.0.0.0 www.instagram.com
+:: instagram.com
+0.0.0.0 mullvad.net
+0.0.0.0 www.mullvad.net
+:: mullvad.net
+0.0.0.0 nordvpn.com
+0.0.0.0 www.nordvpn.com
+:: nordvpn.com
+0.0.0.0 protonvpn.com
+0.0.0.0 www.protonvpn.com
+:: protonvpn.com
+0.0.0.0 psiphon.ca
+0.0.0.0 www.psiphon.ca
+:: psiphon.ca
+0.0.0.0 reddit.com
+0.0.0.0 www.reddit.com
+:: reddit.com
+0.0.0.0 surfshark.com
+0.0.0.0 www.surfshark.com
+:: surfshark.com
+0.0.0.0 tiktok.com
+0.0.0.0 www.tiktok.com
+:: tiktok.com
+0.0.0.0 torproject.org
+0.0.0.0 www.torproject.org
+:: torproject.org
+0.0.0.0 windscribe.com
+0.0.0.0 www.windscribe.com
+:: windscribe.com
+0.0.0.0 x.com
+0.0.0.0 www.x.com
+:: x.com
+0.0.0.0 youtube.com
+0.0.0.0 www.youtube.com
+:: youtube.com
+HISN_HOSTS_EOF
+  echo "# --- END HISN FEDORA BLOCKLIST ---"
+} > /etc/hosts
+cp /etc/hosts /etc/hisn-fedora/hosts.hisn
+
+cat << 'HISN_RES_EOF' > /etc/systemd/resolved.conf.d/hisn-dns.conf
+# حصن فيدورا — إعدادات systemd-resolved المتوافقة مع Fedora Workstation
+[Resolve]
+DNSOverTLS=no
+ReadEtcHosts=yes
+Cache=no-negative
+
+HISN_RES_EOF
+systemctl reload-or-restart systemd-resolved >/dev/null 2>&1 || true
+resolvectl flush-caches >/dev/null 2>&1 || true
+# NTP sync skipped
+
+cat << 'HISN_DNSMASQ_EOF' > /etc/NetworkManager/dnsmasq.d/hisn-block.conf
+# حصن فيدورا — Wildcard DNS Sinkhole (للعمل مع NetworkManager dns=dnsmasq)
+# يمنع جميع النطاقات المحظورة ونطاقاتها الفرعية دون التعارض مع systemd-resolved.
+cache-size=0
+
+address=/expressvpn.com/0.0.0.0
+address=/expressvpn.com/::
+address=/facebook.com/0.0.0.0
+address=/facebook.com/::
+address=/instagram.com/0.0.0.0
+address=/instagram.com/::
+address=/mullvad.net/0.0.0.0
+address=/mullvad.net/::
+address=/nordvpn.com/0.0.0.0
+address=/nordvpn.com/::
+address=/protonvpn.com/0.0.0.0
+address=/protonvpn.com/::
+address=/psiphon.ca/0.0.0.0
+address=/psiphon.ca/::
+address=/reddit.com/0.0.0.0
+address=/reddit.com/::
+address=/surfshark.com/0.0.0.0
+address=/surfshark.com/::
+address=/tiktok.com/0.0.0.0
+address=/tiktok.com/::
+address=/torproject.org/0.0.0.0
+address=/torproject.org/::
+address=/windscribe.com/0.0.0.0
+address=/windscribe.com/::
+address=/x.com/0.0.0.0
+address=/x.com/::
+address=/youtube.com/0.0.0.0
+address=/youtube.com/::
+
+# تعطيل Canary Domains للـ DoH في Firefox و Chrome
+address=/use-application-dns.net/
+address=/mask.icloud.com/
+address=/mask-h2.icloud.com/
+
+HISN_DNSMASQ_EOF
+
+echo "[4/8] تطبيق قواعد نواة Linux (nftables) بشكل متوافق مع firewalld..."
+cat << 'HISN_NFT_EOF' > /etc/nftables.d/hisn.nft
+#!/usr/sbin/nft -f
+# حصن فيدورا — قواعد نواة Linux (nftables) متوافقة مع firewalld على Fedora
+# يتم تحميلها بأمر: nft delete table inet hisn_guard; nft -f /etc/nftables.d/hisn.nft
+
+table inet hisn_guard {
+  chain output {
+    type filter hook output priority 0; policy accept;
+
+    # السماح بحركة الشبكة المحلية فقط (Loopback)
+    oifname "lo" accept
+
+    # OpenVPN
+    udp dport 1194 counter drop comment "hisn-block-openvpn-udp"
+    tcp dport 1194 counter drop comment "hisn-block-openvpn-tcp"
+    # WireGuard
+    udp dport 51820 counter drop comment "hisn-block-wireguard"
+    # IPsec / IKEv2
+    udp dport { 500, 4500 } counter drop comment "hisn-block-ipsec"
+    ip protocol esp counter drop comment "hisn-block-esp"
+    ip6 nexthdr esp counter drop comment "hisn-block-esp6"
+    # PPTP / L2TP
+    tcp dport 1723 counter drop comment "hisn-block-pptp"
+    udp dport 1701 counter drop comment "hisn-block-l2tp"
+    # DNS-over-TLS (DoT) & public DoH resolvers (IPv4 + IPv6)
+    tcp dport 853 counter drop comment "hisn-block-dot-tcp"
+    udp dport 853 counter drop comment "hisn-block-dot-udp"
+    ip daddr { 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9, 149.112.112.112, 208.67.222.222, 208.67.220.220 } tcp dport 443 counter drop comment "hisn-block-doh-ipv4"
+    ip6 daddr { 2606:4700:4700::1111, 2606:4700:4700::1001, 2001:4860:4860::8888, 2001:4860:4860::8844, 2620:fe::fe } tcp dport 443 counter drop comment "hisn-block-doh-ipv6"
+    # SOCKS / HTTP Proxy bypass ports
+    tcp dport { 8080, 1080, 3128 } counter drop comment "hisn-block-proxy-ports"
+  }
+}
+
+HISN_NFT_EOF
+nft list table inet hisn_guard >/dev/null 2>&1 && nft delete table inet hisn_guard || true
+if nft -f /etc/nftables.d/hisn.nft; then
+  echo "  ✓ تم تحميل قواعد inet hisn_guard في النواة بنجاح."
+else
+  echo "  ⚠ تعذّر تحميل قواعد nftables حاليًا — سيعيد الحارس المحاولة تلقائيًا."
+fi
+
+echo "[5/8] تثبيت سياسات المتصفحات المؤسسية (Chrome / Chromium / Brave / Firefox)..."
+cat << 'HISN_CHROME_EOF' > /etc/opt/chrome/policies/managed/hisn.json
+{
+  "URLBlocklist": [
+    "*://expressvpn.com/*",
+    "*://*.expressvpn.com/*",
+    "*://facebook.com/*",
+    "*://*.facebook.com/*",
+    "*://instagram.com/*",
+    "*://*.instagram.com/*",
+    "*://mullvad.net/*",
+    "*://*.mullvad.net/*",
+    "*://nordvpn.com/*",
+    "*://*.nordvpn.com/*",
+    "*://protonvpn.com/*",
+    "*://*.protonvpn.com/*",
+    "*://psiphon.ca/*",
+    "*://*.psiphon.ca/*",
+    "*://reddit.com/*",
+    "*://*.reddit.com/*",
+    "*://surfshark.com/*",
+    "*://*.surfshark.com/*",
+    "*://tiktok.com/*",
+    "*://*.tiktok.com/*",
+    "*://torproject.org/*",
+    "*://*.torproject.org/*",
+    "*://windscribe.com/*",
+    "*://*.windscribe.com/*",
+    "*://x.com/*",
+    "*://*.x.com/*",
+    "*://youtube.com/*",
+    "*://*.youtube.com/*"
+  ],
+  "DnsOverHttpsMode": "off",
+  "ProxyMode": "direct",
+  "IncognitoModeAvailability": 1,
+  "BrowserGuestModeEnabled": false,
+  "DeveloperToolsAvailability": 2,
+  "ExtensionSettings": {
+    "jplgfhpmjnbigmhklmmbgecoobifkmpa": {
+      "installation_mode": "blocked"
+    },
+    "fjoaledfpmneenckfbpdfhkmimnjocfa": {
+      "installation_mode": "blocked"
+    },
+    "omghfjlpggmjjaagoclmmobgdodcjboh": {
+      "installation_mode": "blocked"
+    },
+    "gjknjjomckknofjidppipffbpoekiipm": {
+      "installation_mode": "blocked"
+    },
+    "majdfhpaihoncoakbjgbdhglocklcgno": {
+      "installation_mode": "blocked"
+    },
+    "oofgbpoabipfcfjapgnbbjjaenockbdp": {
+      "installation_mode": "blocked"
+    },
+    "hnmpcagpplmpfojmgmnngilcnanddlhb": {
+      "installation_mode": "blocked"
+    }
+  }
+}
+HISN_CHROME_EOF
+cp /etc/opt/chrome/policies/managed/hisn.json /etc/chromium/policies/managed/hisn.json
+cp /etc/opt/chrome/policies/managed/hisn.json /etc/brave/policies/managed/hisn.json
+
+cat << 'HISN_FF_EOF' > /etc/firefox/policies/policies.json
+{
+  "policies": {
+    "DNSOverHTTPS": {
+      "Enabled": false,
+      "Locked": true
+    },
+    "DisablePrivateBrowsing": true,
+    "DisableDeveloperTools": true,
+    "WebsiteFilter": {
+      "Block": [
+        "*://expressvpn.com/*",
+        "*://*.expressvpn.com/*",
+        "*://facebook.com/*",
+        "*://*.facebook.com/*",
+        "*://instagram.com/*",
+        "*://*.instagram.com/*",
+        "*://mullvad.net/*",
+        "*://*.mullvad.net/*",
+        "*://nordvpn.com/*",
+        "*://*.nordvpn.com/*",
+        "*://protonvpn.com/*",
+        "*://*.protonvpn.com/*",
+        "*://psiphon.ca/*",
+        "*://*.psiphon.ca/*",
+        "*://reddit.com/*",
+        "*://*.reddit.com/*",
+        "*://surfshark.com/*",
+        "*://*.surfshark.com/*",
+        "*://tiktok.com/*",
+        "*://*.tiktok.com/*",
+        "*://torproject.org/*",
+        "*://*.torproject.org/*",
+        "*://windscribe.com/*",
+        "*://*.windscribe.com/*",
+        "*://x.com/*",
+        "*://*.x.com/*",
+        "*://youtube.com/*",
+        "*://*.youtube.com/*"
+      ]
+    },
+    "Preferences": {
+      "network.trr.mode": {
+        "Value": 5,
+        "Status": "locked"
+      }
+    },
+    "Proxy": {
+      "Mode": "none",
+      "Locked": true
+    }
+  }
+}
+HISN_FF_EOF
+
+if [[ -d /usr/lib64/firefox ]]; then
+  mkdir -p /usr/lib64/firefox/distribution
+  cp /etc/firefox/policies/policies.json /usr/lib64/firefox/distribution/policies.json
+fi
+
+# Flatpak browser policy copy disabled
+
+echo "[6/8] تثبيت حارس الخلفية ومانع واجهات VPN وأداة hisn-ctl..."
+cat << 'HISN_VPNGUARD_EOF' > /etc/NetworkManager/dispatcher.d/99-hisn-vpn-guard
+#!/usr/bin/env bash
+# حصن فيدورا — NetworkManager Dispatcher
+# يقطع فورًا أي واجهة VPN أو نفق عند محاولة تشغيله على Fedora
+
+IFACE="${1:-}"
+STATUS="${2:-}"
+LOG_DB="/var/lib/hisn-fedora/usage.db"
+
+if [[ "${STATUS}" == "up" || "${STATUS}" == "vpn-up" || "${STATUS}" == "pre-up" ]]; then
+  if [[ "${IFACE}" =~ ^(tun|tap|wg|ppp|proton|nordlynx|mullvad)[0-9a-zA-Z_-]*$ ]]; then
+    logger -t hisn-fedora "VPN interface blocked: ${IFACE} (${STATUS})"
+    ip link set dev "${IFACE}" down 2>/dev/null || true
+    nmcli device disconnect "${IFACE}" 2>/dev/null || true
+    if [[ -f "${LOG_DB}" ]]; then
+      python3 -c "import sqlite3,datetime; c=sqlite3.connect('${LOG_DB}', timeout=5.0); c.execute('INSERT INTO logs (timestamp,type,target,detail,layer,severity) VALUES (?,?,?,?,?,?)', (datetime.datetime.now(datetime.timezone.utc).isoformat(),'vpn_blocked','${IFACE}','تم قطع واجهة VPN فور محاولة الاتصال','NetworkManager Guard','critical')); c.commit(); c.close()" 2>/dev/null || true
+    fi
+  fi
+fi
+
+HISN_VPNGUARD_EOF
+chmod 755 /etc/NetworkManager/dispatcher.d/99-hisn-vpn-guard
+
+cat << 'HISN_DAEMON_EOF' > /usr/local/bin/hisn-daemon.py
+#!/usr/bin/env python3
+"""
+حصن فيدورا — حارس الخلفية الصارم (systemd daemon)
+متوافق مع Fedora 39 / 40 / 41 / 42 + firewalld + Btrfs + SELinux.
+"""
+import datetime
+import json
+import os
+import pwd
+import re
+import signal
+import sqlite3
+import subprocess
+import time
+from pathlib import Path
+
+POLICY_PATH = Path("/etc/hisn-fedora/policy.json")
+HOSTS_BACKUP = Path("/etc/hisn-fedora/hosts.hisn")
+DB_PATH = Path("/var/lib/hisn-fedora/usage.db")
+HOSTS_PATH = Path("/etc/hosts")
+NFT_PATH = Path("/etc/nftables.d/hisn.nft")
+SELF_PID = os.getpid()
+NOTIFY_COOLDOWN = {}
+
+def init_db():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            type TEXT NOT NULL,
+            target TEXT NOT NULL,
+            detail TEXT NOT NULL,
+            layer TEXT NOT NULL,
+            severity TEXT NOT NULL
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS app_usage (
+            day TEXT NOT NULL,
+            app_id TEXT NOT NULL,
+            seconds INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, app_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS daemon_state (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+    try:
+        os.chmod(DB_PATH, 0o644)
+    except Exception:
+        pass
+
+def log_event(ev_type: str, target: str, detail: str, layer: str, severity: str = "warn"):
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        conn.execute(
+            "INSERT INTO logs (timestamp, type, target, detail, layer, severity) VALUES (?, ?, ?, ?, ?, ?)",
+            (ts, ev_type, target, detail, layer, severity),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+def load_policy():
+    if not POLICY_PATH.exists():
+        return None
+    try:
+        return json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+def get_active_desktop_user():
+    try:
+        r = subprocess.run(["who"], capture_output=True, text=True, timeout=2)
+        for line in (r.stdout or "").splitlines():
+            parts = line.split()
+            if parts and ("(:0" in line or "tty" in line or "seat" in line):
+                user = parts[0]
+                if user != "root":
+                    pw = pwd.getpwnam(user)
+                    return user, pw.pw_uid
+        r2 = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True, timeout=2)
+        for line in (r2.stdout or "").splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and parts[2] != "root":
+                pw = pwd.getpwnam(parts[2])
+                return parts[2], pw.pw_uid
+    except Exception:
+        pass
+    return None, None
+
+def send_desktop_notification(policy: dict, title: str, body: str, key: str = ""):
+    if not policy.get("tamper", {}).get("desktopNotifications", True):
+        return
+    now = time.time()
+    rk = key or f"{title}:{body}"
+    if now - NOTIFY_COOLDOWN.get(rk, 0.0) < 30.0:
+        return
+    NOTIFY_COOLDOWN[rk] = now
+    user, uid = get_active_desktop_user()
+    if not user or uid is None:
+        return
+    bus_path = f"/run/user/{uid}/bus"
+    if not Path(bus_path).exists():
+        return
+    try:
+        subprocess.run(
+            [
+                "runuser", "-u", user, "--",
+                "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path={bus_path}",
+                "notify-send", "-a", "حصن فيدورا", "-i", "security-high",
+                str(title)[:80], str(body)[:180],
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=3,
+        )
+    except Exception:
+        pass
+
+def is_temp_exception_active(policy: dict, target_type: str, target: str) -> bool:
+    now_ms = int(time.time() * 1000)
+    t_norm = (target or "").strip().lower()
+    for ex in policy.get("tempExceptions", []):
+        if ex.get("targetType") != target_type:
+            continue
+        if int(ex.get("expiresAt", 0)) <= now_ms:
+            continue
+        ex_t = (ex.get("target") or "").strip().lower()
+        if ex_t and (ex_t == t_norm or t_norm.endswith("." + ex_t)):
+            return True
+    return False
+
+def check_auto_escalation(policy: dict):
+    tamper = policy.get("tamper", {})
+    if not tamper.get("autoEscalateEnabled"):
+        return
+    now_ms = int(time.time() * 1000)
+    current_lock = int(policy.get("strictLockUntil") or 0)
+    if current_lock > now_ms:
+        return
+    threshold = max(1, int(tamper.get("autoEscalateThreshold") or 3))
+    lock_minutes = max(5, int(tamper.get("autoEscalateMinutes") or 60))
+    cutoff_iso = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).isoformat()
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        row = conn.execute(
+            "SELECT COUNT(*) FROM logs WHERE timestamp >= ? AND type IN ('app_blocked', 'vpn_blocked', 'tamper_attempt')",
+            (cutoff_iso,),
+        ).fetchone()
+        conn.close()
+        cnt = int(row[0]) if row else 0
+    except Exception:
+        return
+    if cnt >= threshold:
+        new_until = now_ms + (lock_minutes * 60 * 1000)
+        policy["strictLockUntil"] = new_until
+        immutable = bool(tamper.get("immutableConfigs"))
+        try:
+            subprocess.run(["chattr", "-i", str(POLICY_PATH)], stderr=subprocess.DEVNULL)
+            POLICY_PATH.write_text(json.dumps(policy, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.chmod(POLICY_PATH, 0o600)
+            if immutable:
+                subprocess.run(["chattr", "+i", str(POLICY_PATH)], stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+        detail = f"تم تفعيل القفل الصارم تلقائيًا لمدة {lock_minutes} دقيقة بعد {cnt} محاولات تجاوز."
+        log_event("auto_escalation", "hisn-daemon", detail, "Auto-Escalation Engine", "critical")
+        send_desktop_notification(policy, "تصعيد الحماية الصارمة", detail, "auto_escalation")
+
+def apply_nft_rules(policy: dict):
+    if not policy.get("vpn", {}).get("enforceKernelNftables"):
+        return
+    if not NFT_PATH.exists():
+        return
+    try:
+        check = subprocess.run(["nft", "list", "table", "inet", "hisn_guard"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if check.returncode != 0:
+            subprocess.run(["nft", "-f", str(NFT_PATH)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+def is_sleep_lock_active(policy: dict) -> bool:
+    if not policy.get("sleepLockEnabled"):
+        return False
+    try:
+        now = datetime.datetime.now()
+        now_mins = now.hour * 60 + now.minute
+        sh, sm = map(int, str(policy.get("sleepLockStart") or "23:00").split(":"))
+        eh, em = map(int, str(policy.get("sleepLockEnd") or "06:00").split(":"))
+        start, end = sh * 60 + sm, eh * 60 + em
+        return (start <= end and start <= now_mins <= end) or (start > end and (now_mins >= start or now_mins <= end))
+    except Exception:
+        return False
+
+def is_hard_lock_active(policy: dict) -> bool:
+    try:
+        return int(policy.get("hardLockUntil") or 0) > int(time.time() * 1000)
+    except Exception:
+        return False
+
+def check_clock_tamper(policy: dict):
+    if not policy.get("tamper", {}).get("preventClockTamper"):
+        return
+    now_wall = time.time()
+    now_mono = time.monotonic()
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        rows = dict(conn.execute("SELECT key, value FROM daemon_state WHERE key IN ('last_wall', 'last_mono')").fetchall())
+        conn.execute("INSERT INTO daemon_state (key, value) VALUES ('last_wall', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(now_wall),))
+        conn.execute("INSERT INTO daemon_state (key, value) VALUES ('last_mono', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(now_mono),))
+        conn.commit()
+        conn.close()
+        if "last_wall" in rows and "last_mono" in rows:
+            prev_wall = float(rows["last_wall"])
+            prev_mono = float(rows["last_mono"])
+            mono_delta = now_mono - prev_mono
+            wall_delta = now_wall - prev_wall
+            if mono_delta >= 0 and (wall_delta < -120.0 or abs(wall_delta - mono_delta) > 300.0):
+                detail = f"تم رصد تغيير غير طبيعي في ساعة النظام (انحراف {int(wall_delta - mono_delta)} ثانية). جاري تفعيل المزامنة التلقائية NTP."
+                log_event("clock_tamper", "system-clock", detail, "Clock Integrity Guard", "critical")
+                send_desktop_notification(policy, "تحذير: تلاعب بساعة النظام", detail, "clock_tamper")
+                subprocess.run(["timedatectl", "set-ntp", "true"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+def enforce_alt_browsers_and_portable(policy: dict):
+    tamper = policy.get("tamper", {})
+    block_alt = bool(tamper.get("blockAltBrowsers"))
+    block_port = bool(tamper.get("blockPortableApps"))
+    if not block_alt and not block_port:
+        return
+    allowed = {str(x).strip().lower() for x in (tamper.get("allowedBrowsers") or ["firefox", "chrome", "brave", "chromium"])}
+    alt_names = {"tor", "tor-browser", "opera", "vivaldi", "librewolf", "waterfox", "midori", "falkon", "zen", "epiphany"} - allowed
+    for entry in os.scandir("/proc"):
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid == SELF_PID or pid <= 1:
+            continue
+        try:
+            comm = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
+            raw_cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+            if not raw_cmd:
+                continue
+            argv = [part.decode("utf-8", errors="ignore") for part in raw_cmd.split(b"\x00") if part]
+            joined = " ".join(argv).lower()
+            if any(x in joined for x in ("hisn-daemon", "hisn-ctl", "hisn-gui", "hisn-tray", "hisn-ui-server")):
+                continue
+            exe_path = ""
+            try:
+                exe_path = os.readlink(f"/proc/{pid}/exe").lower()
+            except Exception:
+                exe_path = ""
+            exe_base = os.path.basename(argv[0]).lower() if argv else ""
+            if block_alt and (comm in alt_names or exe_base in alt_names):
+                os.kill(pid, signal.SIGTERM)
+                time.sleep(0.1)
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                log_event("app_blocked", f"{comm} (PID {pid})", "حظر متصفح بديل غير مصرّح به لمنع تجاوز سياسات الحظر.", "Alt-Browser Guard", "warn")
+                send_desktop_notification(policy, "تم حظر متصفح غير مصرّح", f"تم إغلاق {comm} لمنع تجاوز الحماية.", f"alt:{comm}")
+                continue
+            if block_port:
+                is_appimage = ".appimage" in joined or ".appimage" in exe_path
+                is_temp_exec = exe_path.startswith("/tmp/") or exe_path.startswith("/dev/shm/")
+                if (is_appimage or is_temp_exec) and not exe_path.startswith("/usr/bin/"):
+                    os.kill(pid, signal.SIGTERM)
+                    time.sleep(0.1)
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    target_name = os.path.basename(exe_path) or comm
+                    log_event("app_blocked", f"{target_name} (PID {pid})", "منع تشغيل ملف AppImage أو برنامج محمول من مسار مؤقت.", "Portable App Guard", "critical")
+                    send_desktop_notification(policy, "تم منع برنامج محمول", f"تم إيقاف {target_name} لحماية النظام.", f"port:{target_name}")
+        except Exception:
+            continue
+
+def is_schedule_active(policy: dict) -> bool:
+    now = datetime.datetime.now()
+    # Python weekday: Mon=0..Sun=6; policy days: Sun=0..Sat=6
+    day_idx = (now.weekday() + 1) % 7
+    now_mins = now.hour * 60 + now.minute
+    for slot in policy.get("schedules", []):
+        if not slot.get("enabled") or slot.get("mode") == "break":
+            continue
+        if day_idx not in slot.get("days", []):
+            continue
+        sh, sm = map(int, slot["startTime"].split(":"))
+        eh, em = map(int, slot["endTime"].split(":"))
+        start, end = sh * 60 + sm, eh * 60 + em
+        if (start <= end and start <= now_mins <= end) or (start > end and (now_mins >= start or now_mins <= end)):
+            return True
+    return False
+
+def add_app_usage(app_id: str, delta_sec: int = 1) -> int:
+    day = datetime.date.today().isoformat()
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
+    conn.execute(
+        "INSERT INTO app_usage (day, app_id, seconds) VALUES (?, ?, ?) "
+        "ON CONFLICT(day, app_id) DO UPDATE SET seconds = seconds + ?",
+        (day, app_id, delta_sec, delta_sec),
+    )
+    row = conn.execute(
+        "SELECT seconds FROM app_usage WHERE day = ? AND app_id = ?", (day, app_id)
+    ).fetchone()
+    conn.commit()
+    conn.close()
+    return row[0] if row else delta_sec
+
+def matches_app(comm: str, argv: list, app: dict) -> bool:
+    proc_name = (app.get("processName") or "").strip().lower()
+    flatpak_id = (app.get("flatpakId") or "").strip().lower()
+    exe_base = os.path.basename(argv[0]).lower() if argv else ""
+    joined_args = " ".join(argv).lower()
+
+    # تجنّب قتل أدوات حصن فيدورا نفسها
+    if any(x in joined_args for x in ("hisn-daemon", "hisn-ctl", "hisn-gui", "hisn-tray", "hisn-ui-server")):
+        return False
+
+    if proc_name and (comm == proc_name or exe_base == proc_name):
+        return True
+    if flatpak_id and flatpak_id in joined_args:
+        return True
+    return False
+
+def kill_matching_processes(policy: dict, schedule_active: bool):
+    apps = [a for a in policy.get("apps", []) if a.get("enabled")]
+    if not apps:
+        return
+    now_ms = int(time.time() * 1000)
+    escalated = int(policy.get("strictLockUntil") or 0) > now_ms
+    for entry in os.scandir("/proc"):
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid == SELF_PID or pid <= 1:
+            continue
+        try:
+            comm = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
+            raw_cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+            if not raw_cmd:
+                continue
+            argv = [part.decode("utf-8", errors="ignore") for part in raw_cmd.split(b"\x00") if part]
+        except Exception:
+            continue
+
+        for app in apps:
+            if not matches_app(comm, argv, app):
+                continue
+
+            if is_temp_exception_active(policy, "app", app.get("processName", "")) or (
+                app.get("flatpakId") and is_temp_exception_active(policy, "app", app.get("flatpakId", ""))
+            ):
+                break
+
+            mode = app.get("mode", "always")
+            should_kill = False
+            reason = ""
+            if mode == "always":
+                should_kill = True
+                reason = "حظر دائم صارم للتطبيق"
+            elif mode == "schedule" and (schedule_active or escalated or is_hard_lock_active(policy) or is_sleep_lock_active(policy) or policy.get("strictModeActive")):
+                should_kill = True
+                reason = "محظور أثناء القفل الصارم / جدول الإنتاجية النشط"
+            elif mode == "budget":
+                used_sec = add_app_usage(app["id"], 1)
+                limit_sec = int(app.get("dailyLimitMinutes", 0)) * 60
+                if used_sec >= limit_sec:
+                    should_kill = True
+                    reason = f"تجاوز الحد اليومي المسموح ({app.get('dailyLimitMinutes', 0)} دقيقة)"
+
+            if should_kill:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                    time.sleep(0.15)
+                    os.kill(pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+                app_label = app.get("name", app.get("processName"))
+                log_event(
+                    "app_blocked",
+                    f"{app_label} (PID {pid})",
+                    reason,
+                    "hisn-daemon Watchdog",
+                    "warn",
+                )
+                send_desktop_notification(policy, f"تم حظر {app_label}", reason, f"app:{app.get('id', app_label)}")
+            break
+
+def enforce_vpn_interfaces(policy: dict):
+    vpn = policy.get("vpn", {})
+    if not vpn.get("killTunnelInterfaces"):
+        return
+    prefixes = vpn.get("blockedInterfaces") or ["tun", "tap", "wg", "ppp", "proton", "nordlynx", "mullvad"]
+    pattern = re.compile(r"^(" + "|".join(re.escape(p) for p in prefixes) + r")[0-9a-zA-Z_-]*$")
+    try:
+        net_dir = Path("/sys/class/net")
+        for iface in net_dir.iterdir():
+            if pattern.match(iface.name):
+                oper = (iface / "operstate").read_text(encoding="utf-8", errors="ignore").strip()
+                if oper != "down":
+                    subprocess.run(["ip", "link", "set", "dev", iface.name, "down"], stderr=subprocess.DEVNULL)
+                    log_event(
+                        "vpn_blocked",
+                        iface.name,
+                        "تم اكتشاف واجهة نفق VPN نشطة وإسقاطها تلقائيًا.",
+                        "Kernel Interface Guard",
+                        "critical",
+                    )
+                    send_desktop_notification(
+                        policy,
+                        "تم قطع واجهة VPN",
+                        f"تم إسقاط الواجهة {iface.name} تلقائيًا لحماية الحظر.",
+                        f"vpn:{iface.name}",
+                    )
+    except Exception:
+        pass
+
+def guard_hosts_integrity(policy: dict):
+    tamper = policy.get("tamper", {})
+    if not tamper.get("preventHostsEdit"):
+        return
+    if not HOSTS_BACKUP.exists():
+        return
+    try:
+        expected = HOSTS_BACKUP.read_bytes()
+        current = HOSTS_PATH.read_bytes()
+        if current != expected:
+            subprocess.run(["chattr", "-i", str(HOSTS_PATH)], stderr=subprocess.DEVNULL)
+            HOSTS_PATH.write_bytes(expected)
+            if tamper.get("immutableConfigs"):
+                subprocess.run(["chattr", "+i", str(HOSTS_PATH)], stderr=subprocess.DEVNULL)
+            log_event(
+                "tamper_attempt",
+                "/etc/hosts",
+                "تم رصد تعديل غير مصرح به في ملف الاستضافة وإعادته فورًا للحالة المحمية.",
+                "Integrity Watchdog",
+                "critical",
+            )
+            send_desktop_notification(
+                policy,
+                "رصد محاولة تجاوز",
+                "تم تعديل /etc/hosts وإعادته فورًا للحالة المحمية.",
+                "tamper:hosts",
+            )
+    except Exception:
+        pass
+
+def main():
+    init_db()
+    policy = load_policy()
+    if policy:
+        apply_nft_rules(policy)
+    log_event("policy_change", "hisn-daemon", "بدأ تشغيل خدمة الحماية الصارمة بنجاح.", "systemd", "info")
+    tick = 0
+    while True:
+        policy = load_policy()
+        if policy:
+            sched_active = is_schedule_active(policy)
+            kill_matching_processes(policy, sched_active)
+            enforce_vpn_interfaces(policy)
+            if tick % 3 == 0:
+                enforce_alt_browsers_and_portable(policy)
+            if tick % 5 == 0:
+                guard_hosts_integrity(policy)
+            if tick % 10 == 0:
+                check_clock_tamper(policy)
+                check_auto_escalation(policy)
+            if tick % 15 == 0:
+                apply_nft_rules(policy)
+        tick += 1
+        time.sleep(1.0)
+
+if __name__ == "__main__":
+    main()
+
+HISN_DAEMON_EOF
+chmod 755 /usr/local/bin/hisn-daemon.py
+
+cat << 'HISN_CTL_EOF' > /usr/local/bin/hisn-ctl
+#!/usr/bin/env python3
+"""
+حصن فيدورا — أداة سطر الأوامر المحمية بكلمة مرور المشرف (hisn-ctl)
+الاستخدام:
+  sudo hisn-ctl status
+  sudo hisn-ctl diagnose
+  sudo hisn-ctl logs
+  sudo hisn-ctl export-logs --format json
+  sudo hisn-ctl unlock
+  sudo hisn-ctl lock
+  sudo hisn-ctl uninstall
+"""
+import argparse
+import csv
+import getpass
+import hashlib
+import hmac
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+POLICY_PATH = Path("/etc/hisn-fedora/policy.json")
+DB_PATH = Path("/var/lib/hisn-fedora/usage.db")
+IMMUTABLE_FILES = [
+    "/etc/hosts",
+    "/etc/hisn-fedora/policy.json",
+    "/etc/hisn-fedora/hosts.hisn",
+    "/etc/nftables.d/hisn.nft",
+    "/etc/systemd/resolved.conf.d/hisn-dns.conf",
+    "/etc/NetworkManager/dnsmasq.d/hisn-block.conf",
+    "/etc/opt/chrome/policies/managed/hisn.json",
+    "/etc/chromium/policies/managed/hisn.json",
+    "/etc/brave/policies/managed/hisn.json",
+    "/etc/firefox/policies/policies.json",
+    "/usr/lib64/firefox/distribution/policies.json",
+    "/usr/local/bin/hisn-daemon.py",
+]
+
+def is_hard_lock_active(policy: dict) -> bool:
+    try:
+        return int(policy.get("hardLockUntil") or 0) > int(time.time() * 1000)
+    except Exception:
+        return False
+
+def verify_admin(policy: dict, require_recovery: bool = False) -> bool:
+    auth = policy.get("adminAuth", {})
+    if not auth.get("hasPassword") or not auth.get("hashHex"):
+        print("تنبيه: لم يتم تعيين كلمة مرور مشرف في policy.json.")
+        return True
+    if require_recovery:
+        if not auth.get("recoveryHashHex"):
+            print("✗ القفل النهائي نشط ولا يوجد مفتاح استرداد مضبوط — لا يمكن فك القفل قبل انتهاء الوقت.")
+            return False
+        secret = getpass.getpass("القفل النهائي نشط — أدخل مفتاح الاسترداد فقط: ").strip()
+    else:
+        secret = getpass.getpass("أدخل كلمة مرور المشرف (أو مفتاح الاسترداد): ").strip()
+    salt = bytes.fromhex(auth["saltHex"])
+    iterations = int(auth.get("iterations", 120000))
+    derived = hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt, iterations).hex()
+    ok = False
+    if not require_recovery:
+        ok = hmac.compare_digest(derived, auth["hashHex"])
+    if not ok and auth.get("recoveryHashHex"):
+        ok = hmac.compare_digest(derived, auth["recoveryHashHex"])
+    if not ok:
+        print("✗ كلمة المرور أو مفتاح الاسترداد غير صحيح. تم تسجيل المحاولة.")
+        try:
+            conn = sqlite3.connect(DB_PATH, timeout=5.0)
+            conn.execute(
+                "INSERT INTO logs (timestamp,type,target,detail,layer,severity) VALUES (datetime('now'),'auth_failed','hisn-ctl','محاولة إدخال كلمة مرور مشرف خاطئة','PBKDF2 Gate','critical')"
+            )
+            conn.commit()
+            conn.close()
+        except Exception:
+            pass
+    return ok
+
+def set_immutable(enable: bool):
+    flag = "+i" if enable else "-i"
+    for f in IMMUTABLE_FILES:
+        if Path(f).exists():
+            subprocess.run(["chattr", flag, f], stderr=subprocess.DEVNULL)
+
+def cmd_status(_args):
+    if not POLICY_PATH.exists():
+        print("✗ ملف السياسة غير موجود: /etc/hisn-fedora/policy.json")
+        return
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    print(f"الملف الشخصي: {policy.get('profileName')}")
+    print(f"المواقع المحظورة: {len([s for s in policy.get('sites', []) if s.get('enabled')])}")
+    print(f"التطبيقات المحظورة: {len([a for a in policy.get('apps', []) if a.get('enabled')])}")
+    svc = subprocess.run(["systemctl", "is-active", "hisn-fedora.service"], capture_output=True, text=True)
+    nft = subprocess.run(["nft", "list", "table", "inet", "hisn_guard"], capture_output=True, text=True)
+    print(f"خدمة hisn-fedora: {svc.stdout.strip() or 'inactive'}")
+    print(f"قواعد nftables: {'مفعّلة' if nft.returncode == 0 else 'غير محمّلة'}")
+    print(f"وضع القائمة البيضاء: {'مفعّل' if policy.get('allowlistMode') else 'معطل'}")
+    lock_until = int(policy.get("strictLockUntil") or 0)
+    if lock_until > int(time.time() * 1000):
+        rem_min = max(1, int((lock_until - time.time() * 1000) / 60000))
+        print(f"التصعيد التلقائي: نشط (متبقي {rem_min} دقيقة)")
+    hard_until = int(policy.get("hardLockUntil") or 0)
+    if hard_until > int(time.time() * 1000):
+        rem_min = max(1, int((hard_until - time.time() * 1000) / 60000))
+        print(f"القفل النهائي (الامتحانات/النوم): نشط (متبقي {rem_min} دقيقة)")
+    if policy.get("sleepLockEnabled"):
+        print(f"قفل النوم اليومي: {policy.get('sleepLockStart', '23:00')} – {policy.get('sleepLockEnd', '06:00')}")
+    print(f"رصيد المكافأة (اكسب وقتك): {int(policy.get('earnedRewardMinutes') or 0)} دقيقة")
+
+def cmd_diagnose(_args):
+    print("=== تشخيص حصن فيدورا ===")
+    for label, cmd in [
+        ("إصدار النظام", ["cat", "/etc/fedora-release"]),
+        ("إصدار Python", ["python3", "--version"]),
+        ("حالة الخدمة", ["systemctl", "is-active", "hisn-fedora.service"]),
+        ("حالة المؤقت", ["systemctl", "is-active", "hisn-watchdog.timer"]),
+        ("حالة firewalld", ["systemctl", "is-active", "firewalld"]),
+        ("حالة SELinux", ["getenforce"]),
+        ("جداول nftables", ["nft", "list", "table", "inet", "hisn_guard"]),
+    ]:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        out = (r.stdout or r.stderr).strip().splitlines()
+        summary = out[0] if out else "(فارغ)"
+        print(f"- {label}: {summary}")
+
+    print("- فحص الملفات:")
+    for p in [
+        "/etc/hisn-fedora/policy.json",
+        "/etc/hisn-fedora/public-view.json",
+        "/etc/hosts",
+        "/etc/nftables.d/hisn.nft",
+        "/etc/opt/chrome/policies/managed/hisn.json",
+        "/etc/firefox/policies/policies.json",
+        "/usr/lib64/firefox/distribution/policies.json",
+        "/var/lib/hisn-fedora/usage.db",
+    ]:
+        print(f"  {'✓' if Path(p).exists() else '✗'} {p}")
+
+    print("- آخر 10 أسطر من سجل الخدمة:")
+    j = subprocess.run(["journalctl", "-u", "hisn-fedora.service", "-n", "10", "--no-pager"], capture_output=True, text=True)
+    print(j.stdout or j.stderr)
+
+def cmd_logs(args):
+    if not DB_PATH.exists():
+        print("لا توجد سجلات بعد.")
+        return
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    rows = [dict(r) for r in conn.execute("SELECT * FROM logs ORDER BY id DESC LIMIT 500").fetchall()]
+    conn.close()
+    if args.format == "json":
+        print(json.dumps(rows, ensure_ascii=False, indent=2))
+    elif args.format == "csv":
+        if not rows:
+            return
+        w = csv.DictWriter(sys.stdout, fieldnames=rows[0].keys())
+        w.writeheader()
+        w.writerows(rows)
+    else:
+        for r in rows[:40]:
+            print(f"[{r['timestamp']}] [{r['severity']}] {r['type']} | {r['target']} — {r['detail']}")
+
+def cmd_unlock(_args):
+    if os.geteuid() != 0:
+        sys.exit("يلزم التشغيل بصلاحيات sudo.")
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    if not verify_admin(policy, require_recovery=is_hard_lock_active(policy)):
+        sys.exit(1)
+    cooldown = int(policy.get("tamper", {}).get("cooldownMinutes", 0))
+    if cooldown > 0:
+        print(f"⏳ فترة التهدئة الإلزامية نشطة: يرجى الانتظار {cooldown} دقيقة قبل فك القفل (Ctrl+C للإلغاء).")
+        time.sleep(cooldown * 60)
+    set_immutable(False)
+    subprocess.run(["systemctl", "stop", "hisn-watchdog.timer", "hisn-fedora.service"], stderr=subprocess.DEVNULL)
+    print("✓ تم فك القفل المؤقت للمشرف. أعد التفعيل بأمر: sudo hisn-ctl lock")
+
+def cmd_lock(_args):
+    if os.geteuid() != 0:
+        sys.exit("يلزم التشغيل بصلاحيات sudo.")
+    set_immutable(True)
+    subprocess.run(["systemctl", "start", "hisn-fedora.service", "hisn-watchdog.timer"], stderr=subprocess.DEVNULL)
+    print("✓ تم تفعيل الحماية الصارمة وإعادة القفل غير القابل للتعديل.")
+
+def cmd_uninstall(_args):
+    if os.geteuid() != 0:
+        sys.exit("يلزم التشغيل بصلاحيات sudo.")
+    policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+    if not verify_admin(policy):
+        sys.exit(1)
+    set_immutable(False)
+    subprocess.run(["systemctl", "disable", "--now", "hisn-fedora.service", "hisn-ui.service", "hisn-watchdog.timer"], stderr=subprocess.DEVNULL)
+    subprocess.run(["nft", "delete", "table", "inet", "hisn_guard"], stderr=subprocess.DEVNULL)
+    for app in policy.get("apps", []):
+        if app.get("flatpakId"):
+            subprocess.run(["flatpak", "mask", "--remove", app["flatpakId"]], stderr=subprocess.DEVNULL)
+    orig = Path("/etc/hisn-fedora/hosts.orig")
+    if orig.exists():
+        Path("/etc/hosts").write_bytes(orig.read_bytes())
+    for p in [
+        "/etc/dnsmasq.d/hisn-block.conf",
+        "/etc/NetworkManager/dnsmasq.d/hisn-block.conf",
+        "/etc/systemd/resolved.conf.d/hisn-dns.conf",
+        "/etc/nftables.d/hisn.nft",
+        "/etc/NetworkManager/dispatcher.d/99-hisn-vpn-guard",
+        "/etc/opt/chrome/policies/managed/hisn.json",
+        "/etc/chromium/policies/managed/hisn.json",
+        "/etc/brave/policies/managed/hisn.json",
+        "/etc/firefox/policies/policies.json",
+        "/usr/lib64/firefox/distribution/policies.json",
+        "/etc/systemd/system/hisn-fedora.service",
+        "/etc/systemd/system/hisn-ui.service",
+        "/etc/systemd/system/hisn-watchdog.service",
+        "/etc/systemd/system/hisn-watchdog.timer",
+        "/usr/local/share/hisn-fedora/ui.html",
+        "/usr/local/bin/hisn-ui-server.py",
+        "/usr/local/bin/hisn-tray.py",
+        "/etc/xdg/autostart/hisn-tray.desktop",
+        "/usr/local/bin/hisn-fedora",
+        "/usr/share/applications/hisn-fedora.desktop",
+    ]:
+        Path(p).unlink(missing_ok=True)
+    subprocess.run(["systemctl", "reload-or-restart", "systemd-resolved"], stderr=subprocess.DEVNULL)
+    subprocess.run(["systemctl", "daemon-reload"], stderr=subprocess.DEVNULL)
+    print("✓ تمت إزالة حصن فيدورا بالكامل واستعادة /etc/hosts الأصلي.")
+
+def main():
+    p = argparse.ArgumentParser(prog="hisn-ctl")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status")
+    sub.add_parser("diagnose")
+    lp = sub.add_parser("logs")
+    lp.add_argument("--format", choices=["text", "json", "csv"], default="text")
+    ep = sub.add_parser("export-logs")
+    ep.add_argument("--format", choices=["json", "csv"], default="json")
+    sub.add_parser("unlock")
+    sub.add_parser("lock")
+    sub.add_parser("uninstall")
+    args = p.parse_args()
+    if args.cmd == "status":
+        cmd_status(args)
+    elif args.cmd == "diagnose":
+        cmd_diagnose(args)
+    elif args.cmd in ("logs", "export-logs"):
+        cmd_logs(args)
+    elif args.cmd == "unlock":
+        cmd_unlock(args)
+    elif args.cmd == "lock":
+        cmd_lock(args)
+    elif args.cmd == "uninstall":
+        cmd_uninstall(args)
+
+if __name__ == "__main__":
+    main()
+
+HISN_CTL_EOF
+chmod 755 /usr/local/bin/hisn-ctl
+
+mkdir -p /usr/local/share/hisn-fedora
+cat << 'HISN_UI_HTML_EOF' > /usr/local/share/hisn-fedora/ui.html
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حصن فيدورا — لوحة التحكم المحلية</title>
+  <style>
+    :root {
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --border: #E2E6EC;
+      --text: #0F172A;
+      --text-2: #475569;
+      --muted: #64748B;
+      --accent: #2B5091;
+      --accent-hover: #223F73;
+      --accent-soft: rgba(43, 80, 145, 0.10);
+      --accent-fg: #FFFFFF;
+      --ok: #15803D;
+      --warn: #B45309;
+      --bad: #B91C1C;
+    }
+    html.dark {
+      --bg: #0B111B;
+      --surface: #121B29;
+      --surface-alt: #1A263A;
+      --border: #223047;
+      --text: #F1F5F9;
+      --text-2: #CBD5E1;
+      --muted: #94A3B8;
+      --accent: #5B8AD6;
+      --accent-hover: #739EE0;
+      --accent-soft: rgba(91, 138, 214, 0.15);
+      --accent-fg: #0B111B;
+      --ok: #4ADE80;
+      --warn: #FBBF24;
+      --bad: #F87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Cairo", "DejaVu Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono {
+      font-family: "IBM Plex Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    .num { font-variant-numeric: tabular-nums; }
+    .layout {
+      display: grid;
+      grid-template-columns: 256px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      background: var(--surface);
+      border-inline-end: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      height: 64px;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    nav {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: start;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: background 150ms, color 150ms;
+    }
+    .nav-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .side-foot {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .main-wrap { display: flex; flex-direction: column; min-width: 0; }
+    header {
+      height: 64px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .crumb { font-size: 14px; color: var(--muted); }
+    .crumb strong { color: var(--text); font-weight: 600; }
+    main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .hero h1 { margin: 6px 0 8px; font-size: 24px; font-weight: 700; line-height: 1.3; }
+    .hero p { margin: 0; font-size: 14px; color: var(--text-2); max-width: 640px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 8px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; }
+    .grid-half { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    .card-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { color: var(--bad); }
+    .btn-sm { padding: 5px 11px; font-size: 12px; }
+    .btn-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .row-item:last-child { border-bottom: 0; }
+    .row-title { font-size: 14px; font-weight: 500; }
+    .row-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .ok { color: var(--ok); font-weight: 600; font-size: 12px; }
+    .warn { color: var(--warn); font-weight: 600; font-size: 12px; }
+    .bad { color: var(--bad); font-weight: 600; font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: start;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .form-row input[type="text"] { flex: 1; min-width: 180px; }
+    .seg {
+      display: inline-flex;
+      background: var(--surface-alt);
+      padding: 3px;
+      border-radius: 8px;
+      gap: 3px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg button.active { background: var(--surface); color: var(--text); }
+    .notice {
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 13px;
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+    .timer-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px 0;
+      gap: 14px;
+    }
+    .timer-display { font-size: 44px; font-weight: 700; }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; border-inline-end: 0; border-bottom: 1px solid var(--border); }
+      nav { flex-direction: row; overflow-x: auto; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-half { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">حصن فيدورا</div>
+      <nav id="nav">
+        <button class="nav-btn active" data-tab="overview">نظرة عامة</button>
+        <button class="nav-btn" data-tab="rules">المواقع والتطبيقات</button>
+        <button class="nav-btn" data-tab="antivpn">مضاد الـ VPN والحماية</button>
+        <button class="nav-btn" data-tab="productivity">الإنتاجية الذكية</button>
+        <button class="nav-btn" data-tab="logs">سجلات الاستخدام</button>
+        <button class="nav-btn" data-tab="security">المشرف والتشخيص</button>
+      </nav>
+      <div class="side-foot">
+        <button class="btn" id="auth-btn">قفل / فتح المشرف</button>
+        <button class="btn" id="theme-btn">الوضع الداكن</button>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header>
+        <div class="crumb">حصن فيدورا / <strong id="crumb-label">نظرة عامة</strong></div>
+        <button class="btn btn-primary" id="refresh-btn">تحديث الحالة الآن</button>
+      </header>
+      <main id="content">
+        <div class="card">جاري تحميل بيانات خدمة فيدورا...</div>
+      </main>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="auth-modal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h2 style="margin:0 0 6px;font-size:16px">التحقق من كلمة مرور المشرف</h2>
+      <p style="margin:0 0 14px;font-size:12px;color:var(--muted)" id="auth-modal-desc">
+        أدخل كلمة مرور المشرف أو مفتاح الاسترداد لتعديل قواعد فيدورا.
+      </p>
+      <input type="password" id="auth-secret" placeholder="كلمة مرور المشرف..." style="width:100%;margin-bottom:10px" />
+      <div id="auth-err" class="bad" style="min-height:18px;margin-bottom:10px"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="btn" id="auth-cancel">إلغاء</button>
+        <button class="btn btn-primary" id="auth-submit">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const state = {
+        tab: 'overview',
+        rulesTab: 'sites',
+        data: null,
+        logs: [],
+        logSearch: '',
+        logType: 'all',
+        token: null, // kept strictly in JS memory
+        pendingFn: null,
+        toast: '',
+        focusLeftSec: 50 * 60,
+        focusRunning: false,
+        focusTimerId: null,
+        focusSelectedMin: 50,
+      };
+
+      const TAB_LABELS = {
+        overview: 'نظرة عامة',
+        rules: 'المواقع والتطبيقات',
+        antivpn: 'مضاد الـ VPN والحماية',
+        productivity: 'الإنتاجية الذكية',
+        logs: 'سجلات الاستخدام',
+        security: 'المشرف والتشخيص',
+      };
+
+      const LOG_LABELS = {
+        site_blocked: 'حظر موقع',
+        app_blocked: 'حظر تطبيق',
+        vpn_blocked: 'منع VPN',
+        tamper_attempt: 'محاولة تجاوز',
+        auth_failed: 'فشل دخول مشرف',
+        auth_unlocked: 'فك قفل',
+        focus_session: 'جلسة تركيز',
+        policy_change: 'تحديث سياسة',
+        temp_exception: 'استثناء مؤقت',
+        auto_escalation: 'تصعيد تلقائي',
+        clock_tamper: 'تلاعب بالساعة',
+        earn_reward: 'مكافأة وقت',
+        hard_lock: 'قفل نهائي',
+      };
+
+      const savedTheme = localStorage.getItem('hisn_ui_theme') || 'light';
+      if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+      updateThemeBtn();
+
+      function updateThemeBtn() {
+        const isDark = document.documentElement.classList.contains('dark');
+        document.getElementById('theme-btn').textContent = isDark ? 'الوضع الفاتح' : 'الوضع الداكن';
+      }
+
+      function el(tag, attrs, children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+          for (const [k, v] of Object.entries(attrs)) {
+            if (k === 'class') node.className = v;
+            else if (k === 'text') node.textContent = String(v);
+            else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+            else if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+          }
+        }
+        if (Array.isArray(children)) {
+          for (const c of children) {
+            if (c === null || c === undefined || c === false) continue;
+            node.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+          }
+        }
+        return node;
+      }
+
+      async function api(path, opts) {
+        const headers = { 'X-Requested-With': 'HisnFedora' };
+        if (opts && opts.body) headers['Content-Type'] = 'application/json';
+        if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+        const res = await fetch(path, Object.assign({ headers }, opts || {}));
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(json.error || 'تعذّر تنفيذ الطلب');
+          err.status = res.status;
+          throw err;
+        }
+        return json;
+      }
+
+      async function loadAll() {
+        try {
+          const [status, logsRes] = await Promise.all([api('/api/status'), api('/api/logs')]);
+          state.data = status;
+          state.logs = logsRes.logs || [];
+          updateAuthBtn();
+          render();
+        } catch (err) {
+          const content = document.getElementById('content');
+          content.textContent = '';
+          content.appendChild(el('div', { class: 'card' }, [
+            el('h2', { text: 'تعذّر الاتصال بخدمة حصن فيدورا المحلية' }),
+            el('p', { class: 'row-desc', text: 'تأكد من تشغيل الخدمة بالأمر: sudo systemctl restart hisn-ui.service' }),
+          ]));
+        }
+      }
+
+      function updateAuthBtn() {
+        const btn = document.getElementById('auth-btn');
+        if (!state.data || !state.data.hasPassword) {
+          btn.textContent = 'تعيين كلمة مرور';
+        } else if (state.token) {
+          btn.textContent = 'قفل الجلسة الآن';
+        } else {
+          btn.textContent = 'فتح صلاحية المشرف';
+        }
+      }
+
+      function requireAuth(desc, fn) {
+        if (state.data && !state.data.hasPassword) {
+          fn();
+          return;
+        }
+        if (state.token) {
+          fn();
+          return;
+        }
+        state.pendingFn = fn;
+        document.getElementById('auth-modal-desc').textContent = desc;
+        document.getElementById('auth-err').textContent = '';
+        document.getElementById('auth-secret').value = '';
+        document.getElementById('auth-modal').classList.add('open');
+        document.getElementById('auth-secret').focus();
+      }
+
+      async function submitAuth() {
+        const secret = document.getElementById('auth-secret').value.trim();
+        const errBox = document.getElementById('auth-err');
+        if (!secret) { errBox.textContent = 'يرجى إدخال كلمة المرور.'; return; }
+        try {
+          const res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ secret }) });
+          state.token = res.token;
+          document.getElementById('auth-modal').classList.remove('open');
+          updateAuthBtn();
+          const fn = state.pendingFn;
+          state.pendingFn = null;
+          if (fn) await fn();
+          else render();
+        } catch (err) {
+          errBox.textContent = err.message;
+        }
+      }
+
+      async function mutate(path, body, desc) {
+        requireAuth(desc, async () => {
+          try {
+            const res = await api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+            state.toast = res.message || 'تم تطبيق التعديل على فيدورا.';
+            await loadAll();
+          } catch (err) {
+            if (err.status === 401) {
+              state.token = null;
+              updateAuthBtn();
+              requireAuth(desc, () => mutate(path, body, desc));
+            } else {
+              state.toast = 'خطأ: ' + err.message;
+              render();
+            }
+          }
+        });
+      }
+
+      function renderOverview(root) {
+        const d = state.data;
+        const activeSites = d.sites.filter((s) => s.enabled).length;
+        const activeApps = d.apps.filter((a) => a.enabled).length;
+        const vpnFlags = Object.values(d.vpn || {}).filter((v) => v === true).length;
+        const lockUntil = Number(d.strictLockUntil || 0);
+        if (lockUntil > Date.now()) {
+          const remMin = Math.max(1, Math.ceil((lockUntil - Date.now()) / 60000));
+          root.appendChild(el('div', { class: 'notice bad', text: 'التصعيد التلقائي نشط الآن: القفل الصارم مفعّل لمدة ' + remMin + ' دقيقة إضافية بسبب تكرار محاولات التجاوز.' }));
+        }
+        const hardUntil = Number(d.hardLockUntil || 0);
+        if (hardUntil > Date.now()) {
+          const remMin = Math.max(1, Math.ceil((hardUntil - Date.now()) / 60000));
+          const reason = d.hardLockReason ? ' (' + d.hardLockReason + ')' : '';
+          root.appendChild(el('div', { class: 'notice bad', text: 'القفل الزمني النهائي نشط الآن' + reason + ': متبقي ' + remMin + ' دقيقة. لا يُفتح إلا بمفتاح الاسترداد.' }));
+        }
+        if (d.sleepLockEnabled) {
+          root.appendChild(el('div', { class: 'notice', text: 'قفل النوم اليومي مفعّل تلقائيًا من ' + (d.sleepLockStart || '23:00') + ' حتى ' + (d.sleepLockEnd || '06:00') + '.' }));
+        }
+        if (d.allowlistMode) {
+          root.appendChild(el('div', { class: 'notice', text: 'وضع القائمة البيضاء نشط: يُسمح فقط بالنطاقات الدراسية/العملية المحددة (' + (d.allowlistDomains || []).length + ' نطاق).' }));
+        }
+
+        root.appendChild(el('section', { class: 'card hero' }, [
+          el('div', {}, [
+            el('div', { class: 'meta', text: d.profileName + ' · ' + (d.fedoraRelease || 'Fedora Linux') + ' · خدمة الحارس: ' + (d.serviceActive ? 'نشطة' : 'متوقفة') }),
+            el('h1', { text: 'حظر صارم للمواقع والتطبيقات ضد الـ VPN والتجاوز' }),
+            el('p', { text: 'تعمل هذه اللوحة محليًا على جهاز فيدورا مباشرةً، وتعرض حالة نواة nftables وسياسات المتصفحات وسجلات SQLite الحقيقية.' }),
+          ]),
+          el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, [
+            el('button', { class: 'btn btn-primary', text: 'إدارة المواقع والتطبيقات', onclick: () => go('rules') }),
+            el('button', { class: 'btn', text: 'سجلات الاستخدام', onclick: () => go('logs') }),
+          ]),
+        ]));
+
+        root.appendChild(el('section', { class: 'kpis' }, [
+          kpi('المواقع المحظورة', activeSites, 'من أصل ' + d.sites.length + ' قاعدة'),
+          kpi('التطبيقات المراقبة', activeApps, 'RPM و Flatpak عبر /proc'),
+          kpi('خيارات مضاد الـ VPN', vpnFlags, d.nftActive ? 'قواعد النواة مفعّلة' : 'nftables غير محمّلة'),
+          kpi('أحداث السجل المسجّلة', state.logs.length, 'من قاعدة بيانات usage.db'),
+        ]));
+
+        const layers = [
+          ['خدمة الحارس (hisn-daemon)', 'مراقبة التطبيقات و /etc/hosts وواجهات النفق كل ثانية', d.serviceActive],
+          ['قواعد نواة الشبكة (nftables)', 'حظر منافذ OpenVPN و WireGuard و IPsec و DoT/DoH', d.nftActive],
+          ['قاطع واجهات النفق (NetworkManager)', 'إسقاط tun / wg / ppp فور محاولة الاتصال', Boolean(d.vpn.killTunnelInterfaces)],
+          ['سياسات المتصفح المؤسسية', 'Chrome و Brave و Firefox مع تعطيل DoH', Boolean(d.vpn.blockDohDot)],
+          ['حماية الملفات (chattr +i)', 'منع التعديل أو الحذف غير المصرح به للإعدادات', Boolean(d.tamper.immutableConfigs)],
+        ];
+
+        const layerCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'حالة طبقات الحماية الفعلية' }),
+              el('p', { text: 'قراءة مباشرة من نظام فيدورا الآن' }),
+            ]),
+          ]),
+        ]);
+        for (const [title, desc, ok] of layers) {
+          layerCard.appendChild(el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: title }), el('div', { class: 'row-desc', text: desc })]),
+            el('span', { class: ok ? 'ok' : 'warn', text: ok ? 'مفعّلة' : 'غير مفعّلة' }),
+          ]));
+        }
+
+        const logCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [el('h2', { text: 'أحدث الأحداث المسجّلة' }), el('p', { text: 'تحديث فوري من SQLite' })]),
+            el('button', { class: 'btn btn-sm', text: 'الكل', onclick: () => go('logs') }),
+          ]),
+        ]);
+        if (state.logs.length === 0) {
+          logCard.appendChild(el('p', { class: 'row-desc', text: 'لا توجد أحداث مسجّلة بعد.' }));
+        } else {
+          for (const ev of state.logs.slice(0, 6)) {
+            logCard.appendChild(el('div', { class: 'row-item' }, [
+              el('div', {}, [
+                el('div', { class: 'row-title mono', text: ev.target }),
+                el('div', { class: 'row-desc', text: (LOG_LABELS[ev.type] || ev.type) + ' · ' + ev.detail }),
+              ]),
+              el('span', { class: ev.severity === 'critical' ? 'bad' : ev.severity === 'warn' ? 'warn' : 'meta', text: new Date(ev.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }),
+            ]));
+          }
+        }
+
+        root.appendChild(el('div', { class: 'grid-2' }, [layerCard, logCard]));
+      }
+
+      function kpi(label, val, sub) {
+        return el('div', { class: 'card' }, [
+          el('div', { class: 'kpi-label', text: label }),
+          el('div', { class: 'kpi-val num mono', text: val }),
+          el('div', { class: 'kpi-sub', text: sub }),
+        ]);
+      }
+
+      function renderRules(root) {
+        const d = state.data;
+        const head = el('div', { style: 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px' }, [
+          el('div', {}, [
+            el('h1', { style: 'margin:0;font-size:20px', text: 'إدارة المواقع والتطبيقات المحظورة' }),
+            el('p', { class: 'row-desc', text: 'أي إضافة أو حذف يطبّق فورًا على /etc/hosts وسياسات المتصفحات وحارس العمليات.' }),
+          ]),
+          el('div', { class: 'seg' }, [
+            el('button', { class: state.rulesTab === 'sites' ? 'active' : '', text: 'المواقع (' + d.sites.length + ')', onclick: () => { state.rulesTab = 'sites'; render(); } }),
+            el('button', { class: state.rulesTab === 'apps' ? 'active' : '', text: 'التطبيقات (' + d.apps.length + ')', onclick: () => { state.rulesTab = 'apps'; render(); } }),
+          ]),
+        ]);
+        root.appendChild(head);
+
+        if (state.rulesTab === 'sites') {
+          const presetRow = el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center' }, [
+            el('span', { class: 'meta', text: 'حزم جاهزة بضغطة واحدة:' }),
+            ...[['social', 'حظر التواصل الاجتماعي'], ['video', 'حظر الفيديو والترفيه'], ['gaming', 'حظر الألعاب'], ['vpn', 'حظر مواقع VPN/Tor']].map(([key, label]) =>
+              el('button', { class: 'btn btn-sm', text: label, onclick: () => mutate('/api/sites/preset', { preset: key }, label) })
+            ),
+          ]);
+          const domInput = el('input', { type: 'text', placeholder: 'مثال: youtube.com أو tiktok.com', dir: 'ltr' });
+          const modeSel = el('select', {}, [
+            el('option', { value: 'always', text: 'حظر دائم' }),
+            el('option', { value: 'schedule', text: 'حسب الجدول' }),
+            el('option', { value: 'budget', text: 'حد يومي' }),
+          ]);
+          const limitInput = el('input', { type: 'number', min: '0', max: '720', value: '30', placeholder: 'دقيقة', style: 'width:90px' });
+          const addBtn = el('button', { class: 'btn btn-primary', text: 'إضافة الموقع', onclick: () => {
+            const domain = domInput.value.trim();
+            if (!domain) return;
+            mutate('/api/sites/add', { domain, mode: modeSel.value, dailyLimitMinutes: Number(limitInput.value) || 0 }, 'إضافة الموقع ' + domain);
+          }});
+          const card = el('section', { class: 'card' }, [
+            presetRow,
+            el('div', { class: 'form-row' }, [domInput, modeSel, limitInput, addBtn]),
+          ]);
+          const rows = d.sites.map((s) => {
+            const rowLimit = el('input', { type: 'number', min: '0', max: '720', value: String(s.dailyLimitMinutes || 0), style: 'width:76px;padding:4px 8px' });
+            rowLimit.addEventListener('change', () => mutate('/api/sites/limit', { id: s.id, dailyLimitMinutes: Number(rowLimit.value) || 0 }, 'تعديل الحد اليومي لـ ' + s.domain));
+            return el('tr', {}, [
+              el('td', { class: 'mono', text: s.domain }),
+              el('td', { text: s.mode === 'always' ? 'دائم' : s.mode === 'schedule' ? 'مجدول' : 'حد يومي' }),
+              el('td', {}, [s.mode === 'budget' ? rowLimit : el('span', { class: 'meta', text: '—' })]),
+              el('td', {}, [el('button', { class: 'btn btn-sm ' + (s.enabled ? 'btn-active' : ''), text: s.enabled ? 'مفعّل' : 'متوقف', onclick: () => mutate('/api/sites/toggle', { id: s.id }, 'تبديل حالة ' + s.domain) })]),
+              el('td', {}, [el('button', { class: 'btn btn-sm btn-danger', text: 'حذف', onclick: () => mutate('/api/sites/delete', { id: s.id }, 'حذف ' + s.domain) })]),
+            ]);
+          });
+          card.appendChild(el('div', { class: 'table-wrap' }, [
+            el('table', {}, [
+              el('thead', {}, [el('tr', {}, [el('th', { text: 'النطاق' }), el('th', { text: 'النمط' }), el('th', { text: 'الحد (دقيقة)' }), el('th', { text: 'الحالة' }), el('th', { text: 'إجراء' })])]),
+              el('tbody', {}, rows),
+            ]),
+          ]));
+          root.appendChild(card);
+        } else {
+          const nameInput = el('input', { type: 'text', placeholder: 'اسم التطبيق (مثال: ستيم)' });
+          const procInput = el('input', { type: 'text', placeholder: 'process (steam)', dir: 'ltr' });
+          const flatInput = el('input', { type: 'text', placeholder: 'Flatpak ID (اختياري)', dir: 'ltr' });
+          const appModeSel = el('select', {}, [
+            el('option', { value: 'always', text: 'حظر دائم' }),
+            el('option', { value: 'schedule', text: 'حسب الجدول' }),
+            el('option', { value: 'budget', text: 'حد يومي' }),
+          ]);
+          const appLimitInput = el('input', { type: 'number', min: '0', max: '720', value: '30', style: 'width:84px' });
+          const addBtn = el('button', { class: 'btn btn-primary', text: 'إضافة التطبيق', onclick: () => {
+            if (!procInput.value.trim()) return;
+            mutate('/api/apps/add', { name: nameInput.value.trim(), processName: procInput.value.trim(), flatpakId: flatInput.value.trim(), mode: appModeSel.value, dailyLimitMinutes: Number(appLimitInput.value) || 0 }, 'إضافة تطبيق محظور');
+          }});
+          const card = el('section', { class: 'card' }, [
+            el('div', { class: 'form-row' }, [nameInput, procInput, flatInput, appModeSel, appLimitInput, addBtn]),
+          ]);
+          const rows = d.apps.map((a) => {
+            const rowLimit = el('input', { type: 'number', min: '0', max: '720', value: String(a.dailyLimitMinutes || 0), style: 'width:76px;padding:4px 8px' });
+            rowLimit.addEventListener('change', () => mutate('/api/apps/limit', { id: a.id, dailyLimitMinutes: Number(rowLimit.value) || 0 }, 'تعديل الحد اليومي لـ ' + a.name));
+            return el('tr', {}, [
+              el('td', { text: a.name }),
+              el('td', { class: 'mono', text: a.processName }),
+              el('td', { class: 'mono', text: a.flatpakId || '—' }),
+              el('td', {}, [a.mode === 'budget' ? rowLimit : el('span', { class: 'meta', text: a.mode === 'schedule' ? 'مجدول' : 'دائم' })]),
+              el('td', {}, [el('button', { class: 'btn btn-sm ' + (a.enabled ? 'btn-active' : ''), text: a.enabled ? 'مفعّل' : 'متوقف', onclick: () => mutate('/api/apps/toggle', { id: a.id }, 'تبديل حالة ' + a.name) })]),
+              el('td', {}, [el('button', { class: 'btn btn-sm btn-danger', text: 'حذف', onclick: () => mutate('/api/apps/delete', { id: a.id }, 'حذف ' + a.name) })]),
+            ]);
+          });
+          card.appendChild(el('div', { class: 'table-wrap' }, [
+            el('table', {}, [
+              el('thead', {}, [el('tr', {}, [el('th', { text: 'التطبيق' }), el('th', { text: 'العملية' }), el('th', { text: 'Flatpak' }), el('th', { text: 'النمط / الحد' }), el('th', { text: 'الحالة' }), el('th', { text: 'إجراء' })])]),
+              el('tbody', {}, rows),
+            ]),
+          ]));
+          root.appendChild(card);
+        }
+
+        // Allowlist Mode Card
+        const allowInput = el('input', { type: 'text', placeholder: 'أضف نطاقًا مسموحًا (مثل wikipedia.org)', dir: 'ltr' });
+        const allowCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'وضع القائمة البيضاء (Allowlist)' }),
+              el('p', { text: 'حظر جميع المواقع باستثناء نطاقات العمل والدراسة المحددة هنا.' }),
+            ]),
+            el('button', {
+              class: 'btn btn-sm ' + (d.allowlistMode ? 'btn-active' : ''),
+              text: d.allowlistMode ? 'مفعّل' : 'معطل',
+              onclick: () => mutate('/api/allowlist/toggle', {}, 'تبديل وضع القائمة البيضاء'),
+            }),
+          ]),
+          el('div', { class: 'form-row' }, [
+            allowInput,
+            el('button', { class: 'btn btn-primary', text: 'إضافة للقائمة البيضاء', onclick: () => {
+              const domain = allowInput.value.trim();
+              if (!domain) return;
+              mutate('/api/allowlist/add', { domain }, 'إضافة نطاق مسموح ' + domain);
+            }}),
+          ]),
+          el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, (d.allowlistDomains || []).map((dom) =>
+            el('div', { style: 'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-alt)' }, [
+              el('span', { class: 'mono', text: dom }),
+              el('button', { class: 'btn btn-sm btn-danger', style: 'padding:2px 6px', text: '×', onclick: () => mutate('/api/allowlist/delete', { domain: dom }, 'حذف ' + dom) }),
+            ])
+          )),
+        ]);
+
+        // Temporary Emergency Exception Card
+        const exTarget = el('input', { type: 'text', placeholder: 'نطاق أو اسم عملية (مثل youtube.com أو steam)', dir: 'ltr' });
+        const exType = el('select', {}, [
+          el('option', { value: 'site', text: 'موقع' }),
+          el('option', { value: 'app', text: 'تطبيق' }),
+        ]);
+        const exDur = el('select', {}, [
+          el('option', { value: '5', text: '5 دقائق' }),
+          el('option', { value: '10', text: '10 دقائق' }),
+          el('option', { value: '15', text: '15 دقيقة' }),
+        ]);
+        const activeEx = (d.tempExceptions || []).filter((ex) => Number(ex.expiresAt) > Date.now());
+        const exCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'استثناء طوارئ مؤقت' }),
+              el('p', { text: 'يتطلب كلمة مرور المشرف ويعود تلقائيًا للحظر الصارم بعد انتهاء المدة.' }),
+            ]),
+          ]),
+          el('div', { class: 'form-row' }, [
+            exTarget, exType, exDur,
+            el('button', { class: 'btn btn-primary', text: 'منح استثناء مؤقت', onclick: () => {
+              const target = exTarget.value.trim();
+              if (!target) return;
+              mutate('/api/exceptions/add', { target, targetType: exType.value, durationMinutes: Number(exDur.value) || 5 }, 'منح استثناء مؤقت لـ ' + target);
+            }}),
+          ]),
+          ...(activeEx.length === 0
+            ? [el('p', { class: 'row-desc', text: 'لا توجد استثناءات مؤقتة نشطة الآن.' })]
+            : activeEx.map((ex) => el('div', { class: 'row-item' }, [
+                el('span', { class: 'mono', text: ex.target + ' (' + (ex.targetType === 'app' ? 'تطبيق' : 'موقع') + ')' }),
+                el('span', { class: 'warn num', text: 'متبقي ' + Math.max(1, Math.ceil((Number(ex.expiresAt) - Date.now()) / 60000)) + ' د' }),
+              ]))),
+        ]);
+
+        root.appendChild(el('div', { class: 'grid-half' }, [allowCard, exCard]));
+
+        // Blocklist Feeds / hosts importer card
+        const importArea = el('textarea', {
+          rows: '4',
+          dir: 'ltr',
+          placeholder: '0.0.0.0 example-tracker.com\n||ads.example.net^\ntiktok.com',
+          style: 'width:100%;font-family:var(--mono,monospace);margin-bottom:10px',
+        });
+        const importMode = el('select', {}, [
+          el('option', { value: 'always', text: 'حظر دائم' }),
+          el('option', { value: 'schedule', text: 'حسب الجدول' }),
+        ]);
+        const importCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'استيراد قوائم حظر وملفات hosts' }),
+              el('p', { text: 'الصق أسطر بصيغة 0.0.0.0 domain.com أو نطاقات عادية (حتى 500 نطاق بالدفعة).' }),
+            ]),
+          ]),
+          importArea,
+          el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, [
+            importMode,
+            el('button', { class: 'btn btn-primary', text: 'استيراد وتطبيق القواعد', onclick: () => {
+              const rawText = importArea.value.trim();
+              if (!rawText) return;
+              mutate('/api/sites/import', { text: rawText, mode: importMode.value }, 'استيراد قائمة مواقع محظورة');
+            }}),
+          ]),
+        ]);
+        root.appendChild(importCard);
+      }
+
+      function renderAntiVpn(root) {
+        const d = state.data;
+        const vpnItems = [
+          ['enforceKernelNftables', 'جدار حماية النواة (nftables)', 'إسقاط حركة VPN و DoT/DoH قبل مغادرة الجهاز'],
+          ['blockWireGuard', 'حظر WireGuard (UDP 51820)', 'منع ProtonVPN و Mullvad و NordLynx'],
+          ['blockOpenVpn', 'حظر OpenVPN (UDP/TCP 1194)', 'إغلاق منافذ OpenVPN القياسية'],
+          ['blockIpsec', 'حظر IPsec / IKEv2 (500, 4500)', 'منع أنفاق ESP المشفرة'],
+          ['blockWarp', 'حظر Cloudflare WARP (UDP 2408)', 'إسقاط نفق WARP وتطبيقاته'],
+          ['blockTor', 'حظر شبكة Tor (9001/9030/9050/9150)', 'منع التوجيه البصلي وتجاوز الحظر'],
+          ['blockShadowsocks', 'حظر Shadowsocks / SOCKS5', 'إغلاق منافذ 1080 و 8388 و 8443'],
+          ['blockQuic', 'حظر بروتوكول QUIC (UDP 443)', 'إجبار المتصفح على TCP لضمان دقة الحظر'],
+          ['blockDohDot', 'منع DoH / DoT', 'منع تجاوز حظر DNS داخل المتصفحات'],
+          ['enforceSafeSearch', 'فرض البحث الآمن (SafeSearch)', 'إجبار Google و YouTube و Bing على الوضع الآمن'],
+          ['familyDnsEnabled', 'تفعيل DNS عائلي مصفّى', 'استخدام 1.1.1.3 و 9.9.9.11 في systemd-resolved'],
+          ['applyFlatpakBrowsers', 'تطبيق السياسات على متصفحات Flatpak', 'Chrome و Chromium و Brave و Firefox'],
+          ['killTunnelInterfaces', 'قطع واجهات الأنفاق تلقائيًا', 'إسقاط tun / wg / ppp / warp فور ظهورها'],
+        ];
+        const tamperItems = [
+          ['immutableConfigs', 'تثبيت الملفات (chattr +i)', 'منع تعديل الإعدادات حتى بصلاحية root'],
+          ['systemdWatchdog', 'الحارس التبادلي (Watchdog)', 'إعادة تشغيل الخدمة تلقائيًا كل 15 ثانية'],
+          ['preventHostsEdit', 'استعادة /etc/hosts تلقائيًا', 'ردع أي تعديل غير مصرح به فورًا'],
+          ['preventClockTamper', 'مانع التلاعب بساعة النظام', 'اكتشاف القفزات الزمنية وإعادة مزامنة NTP'],
+          ['blockAltBrowsers', 'حظر المتصفحات البديلة غير المصرّح بها', 'منع Tor و Opera و Vivaldi و LibreWolf وغيرها'],
+          ['blockPortableApps', 'حظر ملفات AppImage والبرامج المحمولة', 'منع التشغيل من /tmp و /dev/shm'],
+          ['blockFlatpakBypass', 'قفل تطبيقات Flatpak', 'تطبيق flatpak mask على التطبيقات المحظورة'],
+          ['customBlockPageEnabled', 'شاشة الحظر المحلية العربية (/blocked)', 'عرض رسالة تذكير محلية بدل صفحة الخطأ'],
+          ['desktopNotifications', 'إشعارات سطح المكتب الفورية', 'إرسال notify-send عند الحظر أو محاولة التجاوز'],
+          ['installSystemTray', 'أيقونة شريط النظام (Tray)', 'تشغيل أيقونة الحالة عند بدء الجلسة'],
+          ['autoEscalateEnabled', 'التصعيد التلقائي عند التكرار', 'تفعيل القفل الصارم تلقائيًا بعد محاولات تجاوز متكررة'],
+        ];
+
+        const vpnCard = el('section', { class: 'card' }, [el('div', { class: 'card-head' }, [el('h2', { text: 'طبقات منع الـ VPN وتجاوز DNS' })])]);
+        for (const [k, t, desc] of vpnItems) {
+          const active = Boolean(d.vpn[k]);
+          vpnCard.appendChild(el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: t }), el('div', { class: 'row-desc', text: desc })]),
+            el('button', { class: 'btn btn-sm ' + (active ? 'btn-active' : ''), text: active ? 'مفعّل' : 'معطل', onclick: () => mutate('/api/toggle', { section: 'vpn', key: k }, 'تعديل ' + t) }),
+          ]));
+        }
+
+        const tamperCard = el('section', { class: 'card' }, [el('div', { class: 'card-head' }, [el('h2', { text: 'مانع تجاوز الإعدادات' })])]);
+        for (const [k, t, desc] of tamperItems) {
+          const active = Boolean(d.tamper[k]);
+          tamperCard.appendChild(el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: t }), el('div', { class: 'row-desc', text: desc })]),
+            el('button', { class: 'btn btn-sm ' + (active ? 'btn-active' : ''), text: active ? 'مفعّل' : 'معطل', onclick: () => mutate('/api/toggle', { section: 'tamper', key: k }, 'تعديل ' + t) }),
+          ]));
+        }
+
+        root.appendChild(el('div', { class: 'grid-half' }, [vpnCard, tamperCard]));
+
+        const msgIn = el('input', {
+          type: 'text',
+          value: (d.tamper && d.tamper.blockPageMessage) || 'توقّف لحظة — هذا الموقع محظور لحماية تركيزك وأهدافك اليوم.',
+          style: 'flex:1;min-width:240px',
+        });
+        root.appendChild(el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'رسالة شاشة الحظر المحلية (/blocked)' }),
+              el('p', { text: 'تظهر عند فتح العنوان المحلي http://127.0.0.1:47820/blocked?domain=example.com' }),
+            ]),
+          ]),
+          el('div', { class: 'form-row', style: 'margin-bottom:0' }, [
+            msgIn,
+            el('button', { class: 'btn btn-primary', text: 'حفظ الرسالة', onclick: () => mutate('/api/blockpage/save', { message: msgIn.value.trim() }, 'تحديث رسالة شاشة الحظر') }),
+          ]),
+        ]));
+      }
+
+      function renderProductivity(root) {
+        const mm = String(Math.floor(state.focusLeftSec / 60)).padStart(2, '0');
+        const ss = String(state.focusLeftSec % 60).padStart(2, '0');
+        const timerCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [el('h2', { text: 'مؤقت التركيز الصارم' }), el('p', { text: 'تُسجّل كل جلسة مكتملة مباشرةً في قاعدة بيانات فيدورا.' })]),
+          ]),
+          el('div', { class: 'timer-box' }, [
+            el('div', { class: 'timer-display mono', id: 'timer-text', text: mm + ':' + ss }),
+            el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center' }, [25, 50, 90].map((m) =>
+              el('button', { class: 'btn btn-sm ' + (state.focusSelectedMin === m ? 'btn-active' : ''), text: m + ' دقيقة', onclick: () => {
+                if (state.focusRunning) return;
+                state.focusSelectedMin = m;
+                state.focusLeftSec = m * 60;
+                render();
+              }})
+            )),
+            el('button', {
+              class: 'btn ' + (state.focusRunning ? 'btn-danger' : 'btn-primary'),
+              text: state.focusRunning ? 'إيقاف الجلسة' : 'بدء جلسة التركيز',
+              onclick: () => toggleFocusTimer(),
+            }),
+          ]),
+        ]);
+
+        const schName = el('input', { type: 'text', placeholder: 'اسم الجدول (مثل مذاكرة مسائية)' });
+        const schStart = el('input', { type: 'time', value: '09:00' });
+        const schEnd = el('input', { type: 'time', value: '17:00' });
+        const schCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [el('h2', { text: 'إدارة الجداول الأسبوعية' })]),
+          el('div', { class: 'form-row' }, [
+            schName, schStart, schEnd,
+            el('button', { class: 'btn btn-primary', text: 'إضافة جدول', onclick: () => {
+              const name = schName.value.trim();
+              if (!name) return;
+              mutate('/api/schedules/add', { name, startTime: schStart.value || '09:00', endTime: schEnd.value || '17:00', days: [0, 1, 2, 3, 4] }, 'إضافة جدول ' + name);
+            }}),
+          ]),
+        ]);
+        for (const slot of state.data.schedules || []) {
+          schCard.appendChild(el('div', { class: 'row-item' }, [
+            el('div', {}, [
+              el('div', { class: 'row-title', text: slot.name }),
+              el('div', { class: 'row-desc mono', text: slot.startTime + ' – ' + slot.endTime }),
+            ]),
+            el('div', { style: 'display:flex;gap:6px;align-items:center' }, [
+              el('button', { class: 'btn btn-sm ' + (slot.enabled ? 'btn-active' : ''), text: slot.enabled ? 'مفعّل' : 'متوقف', onclick: () => mutate('/api/schedules/toggle', { id: slot.id }, 'تبديل جدول ' + slot.name) }),
+              el('button', { class: 'btn btn-sm btn-danger', text: 'حذف', onclick: () => mutate('/api/schedules/delete', { id: slot.id }, 'حذف جدول ' + slot.name) }),
+            ]),
+          ]));
+        }
+
+        root.appendChild(el('div', { class: 'grid-half' }, [timerCard, schCard]));
+
+        // Strict Exam / Sleep Hard Lockout card
+        const d = state.data;
+        const hardUntil = Number(d.hardLockUntil || 0);
+        const hardActive = hardUntil > Date.now();
+        const reasonIn = el('input', { type: 'text', placeholder: 'السبب (مثال: اختبار نهائي / مشروع مهم)', value: d.hardLockReason || '', style: 'flex:1;min-width:180px' });
+        const sleepStart = el('input', { type: 'time', value: d.sleepLockStart || '23:00' });
+        const sleepEnd = el('input', { type: 'time', value: d.sleepLockEnd || '06:00' });
+        const hardCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'القفل الزمني النهائي (الامتحانات / النوم)' }),
+              el('p', { text: 'لا يمكن إلغاؤه بكلمة مرور المشرف العادية قبل انتهاء المدة — فقط مفتاح الاسترداد يعمل.' }),
+            ]),
+            hardActive ? el('span', { class: 'bad num', text: 'متبقي ' + Math.max(1, Math.ceil((hardUntil - Date.now()) / 60000)) + ' د' }) : null,
+          ]),
+          el('div', { class: 'form-row' }, [
+            reasonIn,
+            ...[2, 6, 12, 24].map((h) => el('button', {
+              class: 'btn btn-sm ' + (h === 12 ? 'btn-primary' : ''),
+              text: 'قفل ' + h + ' س',
+              onclick: () => mutate('/api/hardlock/set', { hours: h, reason: reasonIn.value.trim() || 'قفل امتحانات' }, 'تفعيل قفل نهائي لمدة ' + h + ' ساعة'),
+            })),
+          ]),
+          el('div', { class: 'row-item', style: 'border-top:1px solid var(--border);padding-top:14px;margin-top:8px;flex-wrap:wrap' }, [
+            el('div', {}, [
+              el('div', { class: 'row-title', text: 'قفل النوم اليومي التلقائي' }),
+              el('div', { class: 'row-desc', text: 'يُفعّل تلقائيًا كل ليلة لحظر التطبيقات والمواقع المجدولة.' }),
+            ]),
+            el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [
+              sleepStart,
+              sleepEnd,
+              el('button', {
+                class: 'btn btn-sm ' + (d.sleepLockEnabled ? 'btn-active' : ''),
+                text: d.sleepLockEnabled ? 'مفعّل' : 'تفعيل وحفظ',
+                onclick: () => mutate('/api/sleeplock/save', { enabled: !d.sleepLockEnabled, startTime: sleepStart.value || '23:00', endTime: sleepEnd.value || '06:00' }, 'تحديث قفل النوم اليومي'),
+              }),
+            ]),
+          ]),
+        ]);
+
+        // Earn-Time reward card
+        const budgetSites = (d.sites || []).filter((s) => s.mode === 'budget' && s.enabled);
+        const targetSel = el('select', {}, budgetSites.length > 0
+          ? budgetSites.map((s) => el('option', { value: s.id, text: s.domain + ' (حد ' + (s.dailyLimitMinutes || 0) + ' د)' }))
+          : [el('option', { value: '', text: 'لا توجد مواقع بنمط الحد اليومي' })]);
+        const rewardBal = Number(d.earnedRewardMinutes || 0);
+        const earnCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [
+            el('div', {}, [
+              el('h2', { text: 'نظام «اكسب وقتك» (Study-to-Unlock)' }),
+              el('p', { text: 'إكمال جلسة تركيز ' + (d.earnTimeFocusMinutes || 50) + ' دقيقة يمنحك ' + (d.earnTimeRewardMinutes || 10) + ' دقائق مكافأة.' }),
+            ]),
+            el('span', { class: 'ok mono num', text: rewardBal + ' د' }),
+          ]),
+          el('div', { class: 'form-row' }, [
+            targetSel,
+            el('button', {
+              class: 'btn btn-primary',
+              text: 'استبدال +10 د',
+              onclick: () => {
+                if (!targetSel.value || rewardBal < 10) {
+                  state.toast = 'تحتاج إلى رصيد 10 دقائق على الأقل واختيار موقع بنمط الحد اليومي.';
+                  render();
+                  return;
+                }
+                mutate('/api/rewards/redeem', { siteId: targetSel.value, minutes: 10 }, 'استبدال دقائق المكافأة');
+              },
+            }),
+          ]),
+        ]);
+
+        root.appendChild(el('div', { class: 'grid-half' }, [hardCard, earnCard]));
+      }
+
+      function toggleFocusTimer() {
+        if (state.focusRunning) {
+          clearInterval(state.focusTimerId);
+          state.focusTimerId = null;
+          state.focusRunning = false;
+          state.focusLeftSec = state.focusSelectedMin * 60;
+          render();
+          return;
+        }
+        state.focusRunning = true;
+        state.focusTimerId = setInterval(async () => {
+          state.focusLeftSec -= 1;
+          const node = document.getElementById('timer-text');
+          if (node) {
+            node.textContent = String(Math.floor(Math.max(0, state.focusLeftSec) / 60)).padStart(2, '0') + ':' + String(Math.max(0, state.focusLeftSec) % 60).padStart(2, '0');
+          }
+          if (state.focusLeftSec <= 0) {
+            clearInterval(state.focusTimerId);
+            state.focusRunning = false;
+            state.focusLeftSec = state.focusSelectedMin * 60;
+            try { await api('/api/focus/complete', { method: 'POST', body: JSON.stringify({ minutes: state.focusSelectedMin }) }); } catch {}
+            loadAll();
+          }
+        }, 1000);
+        render();
+      }
+
+      function renderLogs(root) {
+        const searchIn = el('input', { type: 'text', placeholder: 'بحث في الهدف أو التفاصيل...', value: state.logSearch });
+        searchIn.addEventListener('input', (e) => { state.logSearch = e.target.value; render(); });
+        const typeSel = el('select', {}, [
+          el('option', { value: 'all', text: 'كل الأنواع' }),
+          ...Object.entries(LOG_LABELS).map(([k, v]) => el('option', { value: k, text: v })),
+        ]);
+        typeSel.value = state.logType;
+        typeSel.addEventListener('change', (e) => { state.logType = e.target.value; render(); });
+
+        const exportBtn = el('button', { class: 'btn', text: 'تصدير CSV', onclick: () => {
+          const headers = ['timestamp', 'type', 'severity', 'target', 'layer', 'detail'];
+          const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+          const csv = '\uFEFF' + [headers.join(','), ...state.logs.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'hisn-fedora-logs.csv'; a.click(); URL.revokeObjectURL(url);
+        }});
+
+        const reportBtn = el('button', { class: 'btn btn-primary', text: 'تقرير أسبوعي (HTML/PDF)', onclick: () => {
+          const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          const nowMs = Date.now();
+          const dayMs = 86400000;
+          const curLogs = state.logs.filter((r) => { const t = new Date(r.timestamp).getTime(); return t >= nowMs - 7 * dayMs; });
+          const prevLogs = state.logs.filter((r) => { const t = new Date(r.timestamp).getTime(); return t >= nowMs - 14 * dayMs && t < nowMs - 7 * dayMs; });
+          const cnt = (arr, types) => arr.filter((r) => types.includes(r.type)).length;
+          const topMap = {};
+          for (const r of curLogs) {
+            if (['site_blocked', 'app_blocked', 'vpn_blocked'].includes(r.type)) topMap[r.target] = (topMap[r.target] || 0) + 1;
+          }
+          const topRows = Object.entries(topMap).sort((a, b) => b[1] - a[1]).slice(0, 5)
+            .map(([t, c]) => '<tr><td>' + escHtml(t) + '</td><td>' + c + '</td></tr>').join('') || '<tr><td colspan="2">لا توجد بيانات</td></tr>';
+          const htmlDoc = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>التقرير الأسبوعي — حصن فيدورا</title>' +
+            '<style>body{font-family:Noto Sans Arabic,IBM Plex Sans Arabic,sans-serif;max-width:760px;margin:28px auto;padding:0 20px;color:#0F172A}h1{font-size:22px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.box{border:1px solid #E2E6EC;border-radius:10px;padding:14px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #E2E6EC;padding:8px;text-align:start}@media print{button{display:none}}</style></head><body>' +
+            '<h1>التقرير الأسبوعي — حصن فيدورا</h1><p>مقارنة آخر 7 أيام بالأسبوع السابق (' + escHtml(new Date().toLocaleDateString('ar-EG')) + ')</p>' +
+            '<button onclick="window.print()">طباعة / حفظ كـ PDF</button>' +
+            '<div class="grid">' +
+            '<div class="box"><strong>إجمالي الحظر</strong><h2>' + cnt(curLogs, ['site_blocked', 'app_blocked']) + '</h2><small>الأسبوع السابق: ' + cnt(prevLogs, ['site_blocked', 'app_blocked']) + '</small></div>' +
+            '<div class="box"><strong>منع VPN</strong><h2>' + cnt(curLogs, ['vpn_blocked']) + '</h2><small>الأسبوع السابق: ' + cnt(prevLogs, ['vpn_blocked']) + '</small></div>' +
+            '<div class="box"><strong>جلسات التركيز</strong><h2>' + cnt(curLogs, ['focus_session']) + '</h2><small>الأسبوع السابق: ' + cnt(prevLogs, ['focus_session']) + '</small></div>' +
+            '</div><h3>أكثر 5 أهداف تشتيتًا</h3><table><thead><tr><th>الهدف</th><th>المرات</th></tr></thead><tbody>' + topRows + '</tbody></table></body></html>';
+          const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'hisn-fedora-weekly-report.html'; a.click(); URL.revokeObjectURL(url);
+        }});
+
+        const q = state.logSearch.trim().toLowerCase();
+        const filtered = state.logs.filter((ev) => {
+          if (state.logType !== 'all' && ev.type !== state.logType) return false;
+          if (!q) return true;
+          return String(ev.target).toLowerCase().includes(q) || String(ev.detail).toLowerCase().includes(q) || String(ev.layer).toLowerCase().includes(q);
+        });
+
+        // Native SVG Charts: breakdown by event type + 24-hour activity
+        const counts = {};
+        const hourly = new Array(24).fill(0);
+        for (const ev of state.logs) {
+          counts[ev.type] = (counts[ev.type] || 0) + 1;
+          const dt = new Date(ev.timestamp);
+          if (!Number.isNaN(dt.getTime())) hourly[dt.getHours()] += 1;
+        }
+        const totalEv = Math.max(1, state.logs.length);
+        const typeChart = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [el('h2', { text: 'توزيع الأحداث حسب النوع' })]),
+        ]);
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        if (entries.length === 0) {
+          typeChart.appendChild(el('p', { class: 'row-desc', text: 'لا توجد بيانات كافية للرسم البياني بعد.' }));
+        } else {
+          for (const [type, cnt] of entries.slice(0, 6)) {
+            const pct = Math.round((cnt / totalEv) * 100);
+            const bar = el('div', { style: 'height:8px;border-radius:4px;background:var(--surface-alt);overflow:hidden;margin-top:4px' }, [
+              el('div', { style: 'height:100%;width:' + pct + '%;background:var(--accent)' }),
+            ]);
+            typeChart.appendChild(el('div', { style: 'margin-bottom:10px' }, [
+              el('div', { style: 'display:flex;justify-content:space-between;font-size:12px' }, [
+                el('span', { text: LOG_LABELS[type] || type }),
+                el('span', { class: 'mono num', text: cnt + ' (' + pct + '%)' }),
+              ]),
+              bar,
+            ]));
+          }
+        }
+
+        const maxHour = Math.max(1, ...hourly);
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 288 110');
+        svg.setAttribute('width', '100%');
+        svg.setAttribute('height', '120');
+        for (let h = 0; h < 24; h++) {
+          const val = hourly[h];
+          const bh = Math.max(val > 0 ? 4 : 2, Math.round((val / maxHour) * 82));
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', String(h * 12 + 2));
+          rect.setAttribute('y', String(88 - bh));
+          rect.setAttribute('width', '8');
+          rect.setAttribute('height', String(bh));
+          rect.setAttribute('rx', '2');
+          rect.setAttribute('fill', val > 0 ? 'var(--accent)' : 'var(--border)');
+          svg.appendChild(rect);
+          if (h % 6 === 0 || h === 23) {
+            const lbl = document.createElementNS(svgNS, 'text');
+            lbl.setAttribute('x', String(h * 12 + 6));
+            lbl.setAttribute('y', '104');
+            lbl.setAttribute('text-anchor', 'middle');
+            lbl.setAttribute('font-size', '9');
+            lbl.setAttribute('fill', 'var(--muted)');
+            lbl.textContent = String(h).padStart(2, '0');
+            svg.appendChild(lbl);
+          }
+        }
+        const hourChart = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [el('h2', { text: 'نشاط التشتيت على مدار 24 ساعة' })]),
+          svg,
+        ]);
+        root.appendChild(el('div', { class: 'grid-half' }, [typeChart, hourChart]));
+
+        const card = el('section', { class: 'card' }, [
+          el('div', { class: 'form-row' }, [searchIn, typeSel, exportBtn, reportBtn]),
+        ]);
+        if (filtered.length === 0) {
+          card.appendChild(el('p', { class: 'row-desc', text: 'لا توجد سجلات مطابقة حاليًا.' }));
+        } else {
+          const rows = filtered.map((ev) => el('tr', {}, [
+            el('td', { class: 'mono', text: new Date(ev.timestamp).toLocaleString('en-GB', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) }),
+            el('td', { class: ev.severity === 'critical' ? 'bad' : ev.severity === 'warn' ? 'warn' : 'meta', text: LOG_LABELS[ev.type] || ev.type }),
+            el('td', { class: 'mono', text: ev.target }),
+            el('td', { text: ev.layer }),
+            el('td', { text: ev.detail }),
+          ]));
+          card.appendChild(el('div', { class: 'table-wrap' }, [
+            el('table', {}, [
+              el('thead', {}, [el('tr', {}, [el('th', { text: 'الوقت' }), el('th', { text: 'الحدث' }), el('th', { text: 'الهدف' }), el('th', { text: 'الطبقة' }), el('th', { text: 'التفاصيل' })])]),
+              el('tbody', {}, rows),
+            ]),
+          ]));
+        }
+        root.appendChild(card);
+      }
+
+      function renderSecurity(root) {
+        const d = state.data;
+        const secCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [el('h2', { text: 'أمان المشرف وتشخيص النظام' })]),
+          el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: 'حالة كلمة مرور المشرف' }), el('div', { class: 'row-desc', text: d.hasPassword ? 'مفعّلة ومشفّرة بخوارزمية PBKDF2-SHA256.' : 'لم تُعيّن بعد — يمكنك تعيينها من الواجهة أو من ملف السياسة.' })]),
+            el('span', { class: d.hasPassword ? 'ok' : 'warn', text: d.hasPassword ? 'مضبوطة' : 'غير مضبوطة' }),
+          ]),
+          el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: 'إصدار فيدورا' })]),
+            el('span', { class: 'mono', text: d.fedoraRelease || 'Fedora Linux' }),
+          ]),
+          el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: 'حالة خدمة الحارس' })]),
+            el('span', { class: d.serviceActive ? 'ok' : 'bad', text: d.serviceActive ? 'active' : 'inactive' }),
+          ]),
+          el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: 'جداول nftables' })]),
+            el('span', { class: d.nftActive ? 'ok' : 'warn', text: d.nftActive ? 'inet hisn_guard نشط' : 'غير محمّل' }),
+          ]),
+          el('div', { class: 'row-item' }, [
+            el('div', {}, [el('div', { class: 'row-title', text: 'حالة SELinux' })]),
+            el('span', { class: 'mono', text: d.selinux || 'unknown' }),
+          ]),
+        ]);
+
+        if (!d.hasPassword) {
+          const pw1 = el('input', { type: 'password', placeholder: 'كلمة مرور المشرف (8 أحرف فأكثر)' });
+          const pw2 = el('input', { type: 'password', placeholder: 'تأكيد كلمة المرور' });
+          secCard.appendChild(el('div', { class: 'form-row', style: 'margin-top:16px' }, [
+            pw1,
+            pw2,
+            el('button', { class: 'btn btn-primary', text: 'تعيين كلمة المرور الآن', onclick: () => {
+              if (pw1.value.length < 8 || pw1.value !== pw2.value) {
+                state.toast = 'تأكد أن كلمة المرور 8 أحرف على الأقل ومتطابقة.';
+                render();
+                return;
+              }
+              mutate('/api/auth/setup', { password: pw1.value }, 'تعيين كلمة مرور المشرف');
+            }}),
+          ]));
+        }
+
+        const cmdCard = el('section', { class: 'card' }, [
+          el('div', { class: 'card-head' }, [el('h2', { text: 'أوامر الطرفية المفيدة' })]),
+          el('div', { class: 'row-item' }, [el('span', { class: 'mono', text: 'sudo hisn-ctl status' }), el('span', { class: 'meta', text: 'عرض الحالة السريعة' })]),
+          el('div', { class: 'row-item' }, [el('span', { class: 'mono', text: 'sudo hisn-ctl diagnose' }), el('span', { class: 'meta', text: 'تشخيص شامل للأخطاء' })]),
+          el('div', { class: 'row-item' }, [el('span', { class: 'mono', text: 'sudo hisn-ctl export-logs --format json' }), el('span', { class: 'meta', text: 'تصدير السجلات' })]),
+          el('div', { class: 'row-item' }, [el('span', { class: 'mono', text: 'sudo hisn-ctl uninstall' }), el('span', { class: 'meta', text: 'إزالة آمنة بكلمة المرور' })]),
+        ]);
+
+        root.appendChild(secCard);
+        root.appendChild(cmdCard);
+      }
+
+      function go(tab) {
+        state.tab = tab;
+        document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        document.getElementById('crumb-label').textContent = TAB_LABELS[tab] || tab;
+        render();
+      }
+
+      function render() {
+        const root = document.getElementById('content');
+        root.textContent = '';
+        if (state.toast) {
+          root.appendChild(el('div', { class: 'notice', text: state.toast }));
+        }
+        if (!state.data) {
+          root.appendChild(el('div', { class: 'card', text: 'جاري تحميل البيانات...' }));
+          return;
+        }
+        if (state.tab === 'overview') renderOverview(root);
+        else if (state.tab === 'rules') renderRules(root);
+        else if (state.tab === 'antivpn') renderAntiVpn(root);
+        else if (state.tab === 'productivity') renderProductivity(root);
+        else if (state.tab === 'logs') renderLogs(root);
+        else if (state.tab === 'security') renderSecurity(root);
+      }
+
+      document.getElementById('nav').addEventListener('click', (e) => {
+        const btn = e.target.closest('.nav-btn');
+        if (btn && btn.dataset.tab) go(btn.dataset.tab);
+      });
+      document.getElementById('refresh-btn').addEventListener('click', () => { state.toast = ''; loadAll(); });
+      document.getElementById('theme-btn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('hisn_ui_theme', isDark ? 'dark' : 'light');
+        updateThemeBtn();
+      });
+      document.getElementById('auth-btn').addEventListener('click', () => {
+        if (!state.data || !state.data.hasPassword) { go('security'); return; }
+        if (state.token) {
+          api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+          state.token = null;
+          state.toast = 'تم قفل جلسة المشرف.';
+          updateAuthBtn();
+          render();
+        } else {
+          requireAuth('فتح جلسة المشرف لتعديل الإعدادات.', () => { state.toast = 'تم فتح صلاحية المشرف مؤقتًا.'; render(); });
+        }
+      });
+      document.getElementById('auth-cancel').addEventListener('click', () => {
+        document.getElementById('auth-modal').classList.remove('open');
+        state.pendingFn = null;
+      });
+      document.getElementById('auth-submit').addEventListener('click', submitAuth);
+      document.getElementById('auth-secret').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitAuth();
+      });
+
+      loadAll();
+    })();
+  </script>
+</body>
+</html>
+
+HISN_UI_HTML_EOF
+chmod 644 /usr/local/share/hisn-fedora/ui.html
+
+cat << 'HISN_UI_SRV_EOF' > /usr/local/bin/hisn-ui-server.py
+#!/usr/bin/env python3
+"""
+حصن فيدورا — خادم الواجهة المحلية الحديثة (مقيّد بـ 127.0.0.1 فقط)
+يوفر واجهة عربية RTL متكاملة بنفس تصميم لوحة التحكم، متصلة مباشرة بـ SQLite وملفات النظام.
+"""
+import datetime
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import sqlite3
+import subprocess
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+HOST = "127.0.0.1"
+PORT = 47820
+UI_HTML = Path("/usr/local/share/hisn-fedora/ui.html")
+POLICY_PATH = Path("/etc/hisn-fedora/policy.json")
+PUBLIC_VIEW_PATH = Path("/etc/hisn-fedora/public-view.json")
+HOSTS_ORIG = Path("/etc/hisn-fedora/hosts.orig")
+HOSTS_HISN = Path("/etc/hisn-fedora/hosts.hisn")
+HOSTS_PATH = Path("/etc/hosts")
+RESOLVED_CONF = Path("/etc/systemd/resolved.conf.d/hisn-dns.conf")
+DB_PATH = Path("/var/lib/hisn-fedora/usage.db")
+NFT_PATH = Path("/etc/nftables.d/hisn.nft")
+CHROME_PATHS = [
+    Path("/etc/opt/chrome/policies/managed/hisn.json"),
+    Path("/etc/chromium/policies/managed/hisn.json"),
+    Path("/etc/brave/policies/managed/hisn.json"),
+]
+FIREFOX_PATHS = [
+    Path("/etc/firefox/policies/policies.json"),
+    Path("/usr/lib64/firefox/distribution/policies.json"),
+]
+
+SESSIONS = {}  # token -> last_seen_ts
+FAIL_STATE = {"count": 0, "locked_until": 0.0}
+SESSION_TTL = 1800
+
+def load_policy():
+    if not POLICY_PATH.exists():
+        return {}
+    return json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+
+def log_event(ev_type, target, detail, layer="Hisn Local UI", severity="info"):
+    try:
+        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(DB_PATH, timeout=5.0)
+        ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        conn.execute(
+            "INSERT INTO logs (timestamp, type, target, detail, layer, severity) VALUES (?, ?, ?, ?, ?, ?)",
+            (ts, ev_type, target, detail, layer, severity),
+        )
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+def read_cmd(cmd):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+        return r.returncode, (r.stdout or "").strip()
+    except Exception:
+        return 1, ""
+
+def normalize_domain(raw: str) -> str:
+    s = raw.strip().lower()
+    s = re.sub(r"^https?://", "", s)
+    s = re.sub(r"^www\.", "", s)
+    s = re.split(r"[/?#]", s)[0]
+    s = re.sub(r":\d+$", "", s)
+    if not re.match(r"^[a-z0-9.-]+\.[a-z]{2,}$", s):
+        return ""
+    return s
+
+def is_hard_lock_active(policy: dict) -> bool:
+    try:
+        return int(policy.get("hardLockUntil") or 0) > int(time.time() * 1000)
+    except Exception:
+        return False
+
+def apply_policy_to_system(policy: dict):
+    immutable = bool(policy.get("tamper", {}).get("immutableConfigs"))
+    targets = [HOSTS_PATH, POLICY_PATH, HOSTS_HISN, NFT_PATH, RESOLVED_CONF] + CHROME_PATHS + FIREFOX_PATHS
+    for p in targets:
+        if p.exists():
+            subprocess.run(["chattr", "-i", str(p)], stderr=subprocess.DEVNULL)
+
+    now_ms = int(time.time() * 1000)
+    policy["tempExceptions"] = [ex for ex in policy.get("tempExceptions", []) if int(ex.get("expiresAt") or 0) > now_ms]
+    POLICY_PATH.write_text(json.dumps(policy, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(POLICY_PATH, 0o600)
+
+    pub = {
+        "version": policy.get("version", "1.4.0"),
+        "profileName": policy.get("profileName", "حصن فيدورا"),
+        "updatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "allowlistMode": bool(policy.get("allowlistMode")),
+        "allowlistDomains": policy.get("allowlistDomains", []),
+        "strictLockUntil": policy.get("strictLockUntil"),
+        "hardLockUntil": policy.get("hardLockUntil"),
+        "hardLockReason": policy.get("hardLockReason", ""),
+        "sleepLockEnabled": bool(policy.get("sleepLockEnabled")),
+        "sleepLockStart": policy.get("sleepLockStart", "23:00"),
+        "sleepLockEnd": policy.get("sleepLockEnd", "06:00"),
+        "earnTimeEnabled": bool(policy.get("earnTimeEnabled", True)),
+        "earnTimeFocusMinutes": int(policy.get("earnTimeFocusMinutes") or 50),
+        "earnTimeRewardMinutes": int(policy.get("earnTimeRewardMinutes") or 10),
+        "earnedRewardMinutes": int(policy.get("earnedRewardMinutes") or 0),
+        "sites": [
+            {"domain": s.get("domain"), "mode": s.get("mode"), "enabled": s.get("enabled"), "dailyLimitMinutes": s.get("dailyLimitMinutes", 0)}
+            for s in policy.get("sites", [])
+        ],
+        "apps": [
+            {"name": a.get("name"), "processName": a.get("processName"), "flatpakId": a.get("flatpakId"), "mode": a.get("mode"), "enabled": a.get("enabled"), "dailyLimitMinutes": a.get("dailyLimitMinutes", 0)}
+            for a in policy.get("apps", [])
+        ],
+    }
+    PUBLIC_VIEW_PATH.write_text(json.dumps(pub, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.chmod(PUBLIC_VIEW_PATH, 0o644)
+
+    vpn = policy.get("vpn", {})
+    domains = sorted({d for s in policy.get("sites", []) if s.get("enabled") for d in [normalize_domain(s.get("domain", ""))] if d})
+    active_ex_sites = sorted({d for ex in policy.get("tempExceptions", []) if ex.get("targetType") == "site" for d in [normalize_domain(ex.get("target", ""))] if d})
+    effective_domains = [d for d in domains if d not in active_ex_sites]
+    orig = HOSTS_ORIG.read_text(encoding="utf-8") if HOSTS_ORIG.exists() else "127.0.0.1 localhost\n::1 localhost\n"
+    host_lines = [orig.rstrip(), "", "# --- BEGIN HISN FEDORA BLOCKLIST ---"]
+    for d in effective_domains:
+        host_lines.extend([f"0.0.0.0 {d}", f"0.0.0.0 www.{d}", f":: {d}"])
+    if vpn.get("enforceSafeSearch"):
+        host_lines.append("# SafeSearch VIPs")
+        host_lines.extend(["216.239.38.120 www.google.com", "216.239.38.120 google.com", "204.79.197.220 www.bing.com"])
+        if "youtube.com" not in effective_domains:
+            host_lines.extend(["216.239.38.120 www.youtube.com", "216.239.38.120 m.youtube.com"])
+    host_lines.append("# --- END HISN FEDORA BLOCKLIST ---\n")
+    host_data = "\n".join(host_lines)
+    HOSTS_PATH.write_text(host_data, encoding="utf-8")
+    HOSTS_HISN.write_text(host_data, encoding="utf-8")
+
+    # systemd-resolved config with optional plain-IP family DNS
+    try:
+        RESOLVED_CONF.parent.mkdir(parents=True, exist_ok=True)
+        res_lines = ["[Resolve]"]
+        if vpn.get("familyDnsEnabled"):
+            res_lines.append("DNS=1.1.1.3 1.0.0.3 9.9.9.11")
+            res_lines.append("FallbackDNS=9.9.9.11 1.0.0.3")
+        res_lines.append(f"DNSOverTLS={'no' if vpn.get('blockDohDot') else 'opportunistic'}")
+        res_lines.extend(["ReadEtcHosts=yes", "Cache=no-negative", ""])
+        RESOLVED_CONF.write_text("\n".join(res_lines), encoding="utf-8")
+        subprocess.run(["systemctl", "reload-or-restart", "systemd-resolved"], stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    subprocess.run(["resolvectl", "flush-caches"], stderr=subprocess.DEVNULL)
+
+    allow_mode = bool(policy.get("allowlistMode"))
+    allow_domains = sorted({d for raw in (policy.get("allowlistDomains", []) + active_ex_sites) for d in [normalize_domain(str(raw))] if d})
+    if allow_mode:
+        url_block = ["*"]
+        url_allow = [item for d in allow_domains for item in (f"*://{d}/*", f"*://*.{d}/*")] + ["http://127.0.0.1:47820/*", "http://localhost:47820/*"]
+        ff_filter = {"Block": ["<all_urls>"], "Exceptions": url_allow}
+    else:
+        url_block = [item for d in effective_domains for item in (f"*://{d}/*", f"*://*.{d}/*")]
+        url_allow = [item for d in active_ex_sites for item in (f"*://{d}/*", f"*://*.{d}/*")] + (["http://127.0.0.1:47820/*"] if active_ex_sites else [])
+        ff_filter = {"Block": url_block}
+        if url_allow:
+            ff_filter["Exceptions"] = url_allow
+
+    chrome_obj = {
+        "URLBlocklist": url_block,
+        "DnsOverHttpsMode": "off" if vpn.get("blockDohDot") else "automatic",
+        "ProxyMode": "direct" if vpn.get("blockBrowserVpnFlags") else "system",
+        "IncognitoModeAvailability": 1 if vpn.get("blockBrowserVpnFlags") else 0,
+        "BrowserGuestModeEnabled": not bool(vpn.get("blockBrowserVpnFlags")),
+        "DeveloperToolsAvailability": 2 if immutable else 1,
+    }
+    if vpn.get("enforceSafeSearch"):
+        chrome_obj["ForceGoogleSafeSearch"] = True
+        chrome_obj["ForceYouTubeRestrict"] = 2
+    if url_allow:
+        chrome_obj["URLAllowlist"] = url_allow
+    chrome_text = json.dumps(chrome_obj, indent=2)
+    for cp in CHROME_PATHS:
+        if cp.parent.exists():
+            cp.write_text(chrome_text, encoding="utf-8")
+
+    ff_policies = {
+        "DNSOverHTTPS": {"Enabled": not bool(vpn.get("blockDohDot")), "Locked": bool(vpn.get("blockDohDot"))},
+        "DisablePrivateBrowsing": bool(vpn.get("blockBrowserVpnFlags")),
+        "DisableDeveloperTools": immutable,
+        "WebsiteFilter": ff_filter,
+    }
+    if vpn.get("blockDohDot"):
+        ff_policies["Preferences"] = {"network.trr.mode": {"Value": 5, "Status": "locked"}}
+    ff_obj = {"policies": ff_policies}
+    ff_text = json.dumps(ff_obj, indent=2)
+    for fp in FIREFOX_PATHS:
+        if fp.parent.exists():
+            fp.write_text(ff_text, encoding="utf-8")
+
+    if vpn.get("applyFlatpakBrowsers"):
+        for uhome in Path("/home").iterdir():
+            va = uhome / ".var" / "app"
+            if not va.is_dir():
+                continue
+            for fp_id in ("com.google.Chrome", "org.chromium.Chromium", "com.brave.Browser"):
+                d = va / fp_id
+                if d.is_dir():
+                    mp = d / "config" / "policies" / "managed" / "hisn.json"
+                    try:
+                        mp.parent.mkdir(parents=True, exist_ok=True)
+                        mp.write_text(chrome_text, encoding="utf-8")
+                    except Exception:
+                        pass
+            ffd = va / "org.mozilla.firefox"
+            if ffd.is_dir():
+                mp = ffd / "config" / "firefox" / "distribution" / "policies.json"
+                try:
+                    mp.parent.mkdir(parents=True, exist_ok=True)
+                    mp.write_text(ff_text, encoding="utf-8")
+                except Exception:
+                    pass
+
+    nft_rules = []
+    if vpn.get("enforceKernelNftables"):
+        if vpn.get("blockOpenVpn"):
+            nft_rules += ['    udp dport 1194 counter drop', '    tcp dport 1194 counter drop']
+        if vpn.get("blockWireGuard"):
+            nft_rules += ['    udp dport 51820 counter drop']
+        if vpn.get("blockIpsec"):
+            nft_rules += ['    udp dport { 500, 4500 } counter drop', '    ip protocol esp counter drop', '    ip6 nexthdr esp counter drop']
+        if vpn.get("blockPptpL2tp"):
+            nft_rules += ['    tcp dport 1723 counter drop', '    udp dport 1701 counter drop']
+        if vpn.get("blockWarp"):
+            nft_rules += ['    udp dport 2408 counter drop']
+        if vpn.get("blockTor"):
+            nft_rules += ['    tcp dport { 9001, 9030, 9050, 9150 } counter drop']
+        if vpn.get("blockShadowsocks"):
+            nft_rules += ['    tcp dport { 1080, 8388, 8443 } counter drop']
+        if vpn.get("blockQuic"):
+            nft_rules += ['    udp dport 443 counter drop']
+        if vpn.get("blockDohDot"):
+            nft_rules += [
+                '    tcp dport 853 counter drop',
+                '    udp dport 853 counter drop',
+                '    ip daddr { 1.1.1.1, 1.0.0.1, 8.8.8.8, 8.8.4.4, 9.9.9.9, 149.112.112.112, 208.67.222.222, 208.67.220.220 } tcp dport 443 counter drop',
+                '    ip6 daddr { 2606:4700:4700::1111, 2606:4700:4700::1001, 2001:4860:4860::8888, 2001:4860:4860::8844, 2620:fe::fe } tcp dport 443 counter drop',
+            ]
+        ports = [int(p) for p in vpn.get("extraBlockedPorts", []) if str(p).isdigit()]
+        if ports:
+            nft_rules.append(f'    tcp dport {{ {", ".join(map(str, ports))} }} counter drop')
+    nft_text = "table inet hisn_guard {\n  chain output {\n    type filter hook output priority 0; policy accept;\n    oifname \"lo\" accept\n" + "\n".join(nft_rules) + "\n  }\n}\n"
+    NFT_PATH.write_text(nft_text, encoding="utf-8")
+    subprocess.run(["nft", "delete", "table", "inet", "hisn_guard"], stderr=subprocess.DEVNULL)
+    subprocess.run(["nft", "-f", str(NFT_PATH)], stderr=subprocess.DEVNULL)
+
+    if immutable:
+        for p in targets:
+            if p.exists():
+                subprocess.run(["chattr", "+i", str(p)], stderr=subprocess.DEVNULL)
+
+def verify_secret(policy: dict, secret: str, require_recovery: bool = False) -> bool:
+    auth = policy.get("adminAuth", {})
+    if not auth.get("hasPassword") or not auth.get("hashHex"):
+        return True
+    salt = bytes.fromhex(auth["saltHex"])
+    iters = int(auth.get("iterations", 120000))
+    derived = hashlib.pbkdf2_hmac("sha256", secret.encode("utf-8"), salt, iters).hex()
+    ok = False
+    if not require_recovery:
+        ok = hmac.compare_digest(derived, auth["hashHex"])
+    if not ok and auth.get("recoveryHashHex"):
+        ok = hmac.compare_digest(derived, auth["recoveryHashHex"])
+    return ok
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        return
+
+    def _valid_host(self):
+        host = (self.headers.get("Host") or "").lower()
+        return host in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+
+    def _send_json(self, code: int, obj: dict):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _check_csrf_and_origin(self):
+        origin = self.headers.get("Origin")
+        if origin and origin not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
+            return False
+        return self.headers.get("X-Requested-With") == "HisnFedora"
+
+    def _is_authed(self, policy: dict) -> bool:
+        if not policy.get("adminAuth", {}).get("hasPassword"):
+            return True
+        auth_h = self.headers.get("Authorization") or ""
+        if not auth_h.startswith("Bearer "):
+            return False
+        tok = auth_h[7:].strip()
+        ts = SESSIONS.get(tok)
+        if not ts or (time.time() - ts) > SESSION_TTL:
+            SESSIONS.pop(tok, None)
+            return False
+        SESSIONS[tok] = time.time()
+        return True
+
+    def _read_json(self):
+        ln = int(self.headers.get("Content-Length") or "0")
+        if ln > 65536:
+            return None
+        if ln <= 0:
+            return {}
+        return json.loads(self.rfile.read(ln).decode("utf-8"))
+
+    def do_GET(self):
+        if not self._valid_host():
+            return self._send_json(403, {"error": "Forbidden host"})
+        parsed = urlparse(self.path)
+        if parsed.path in ("/", "/index.html"):
+            if not UI_HTML.exists():
+                return self._send_json(500, {"error": "ui.html missing"})
+            raw = UI_HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        if parsed.path == "/blocked":
+            policy = load_policy()
+            qs = parse_qs(parsed.query)
+            dom_raw = (qs.get("domain") or ["هذا الموقع"])[0][:120]
+            dom_safe = html.escape(dom_raw)
+            msg_raw = str(policy.get("tamper", {}).get("blockPageMessage") or "توقّف لحظة — هذا الموقع محظور لحماية تركيزك وأهدافك اليوم.")[:300]
+            msg_safe = html.escape(msg_raw)
+            lock_note = ""
+            if is_hard_lock_active(policy):
+                rem = max(1, int((int(policy.get("hardLockUntil") or 0) - time.time() * 1000) / 60000))
+                lock_note = f"<p style='color:#B91C1C;font-weight:600'>القفل الزمني النهائي نشط (متبقي {rem} دقيقة).</p>"
+            page = (
+                "<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                "<title>موقع محظور — حصن فيدورا</title>"
+                "<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F6F7F9;color:#0F172A;font-family:IBM Plex Sans Arabic,Noto Sans Arabic,sans-serif;padding:24px}"
+                ".box{max-width:480px;width:100%;background:#FFFFFF;border:1px solid #E2E6EC;border-radius:14px;padding:30px;text-align:center}"
+                ".dom{display:inline-block;margin:12px 0;padding:6px 14px;border-radius:8px;background:#F1F5F9;font-family:monospace;direction:ltr;color:#2B5091;font-weight:600}"
+                "a{display:inline-block;margin-top:16px;padding:9px 18px;background:#2B5091;color:#fff;text-decoration:none;border-radius:8px;font-size:14px}</style></head>"
+                f"<body><div class='box'><h1 style='margin:0 0 8px;font-size:22px'>تم حظر هذا الموقع بواسطة حصن فيدورا</h1>"
+                f"<div class='dom'>{dom_safe}</div><p style='color:#475569;line-height:1.7'>{msg_safe}</p>{lock_note}"
+                "<a href='http://127.0.0.1:47820/'>فتح لوحة التحكم المحلية</a></div></body></html>"
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(page)
+            return
+        if parsed.path == "/api/health":
+            return self._send_json(200, {"ok": True})
+        if parsed.path == "/api/status":
+            policy = load_policy()
+            rc_svc, out_svc = read_cmd(["systemctl", "is-active", "hisn-fedora.service"])
+            rc_nft, _ = read_cmd(["nft", "list", "table", "inet", "hisn_guard"])
+            _, sel = read_cmd(["getenforce"])
+            fed = Path("/etc/fedora-release").read_text(encoding="utf-8").strip() if Path("/etc/fedora-release").exists() else "Fedora Linux"
+            return self._send_json(200, {
+                "profileName": policy.get("profileName", "حصن فيدورا"),
+                "hasPassword": bool(policy.get("adminAuth", {}).get("hasPassword")),
+                "sites": policy.get("sites", []),
+                "apps": policy.get("apps", []),
+                "allowlistMode": bool(policy.get("allowlistMode")),
+                "allowlistDomains": policy.get("allowlistDomains", []),
+                "tempExceptions": [ex for ex in policy.get("tempExceptions", []) if int(ex.get("expiresAt") or 0) > int(time.time() * 1000)],
+                "strictLockUntil": policy.get("strictLockUntil"),
+                "hardLockUntil": policy.get("hardLockUntil"),
+                "hardLockReason": policy.get("hardLockReason", ""),
+                "sleepLockEnabled": bool(policy.get("sleepLockEnabled")),
+                "sleepLockStart": policy.get("sleepLockStart", "23:00"),
+                "sleepLockEnd": policy.get("sleepLockEnd", "06:00"),
+                "earnTimeEnabled": bool(policy.get("earnTimeEnabled", True)),
+                "earnTimeFocusMinutes": int(policy.get("earnTimeFocusMinutes") or 50),
+                "earnTimeRewardMinutes": int(policy.get("earnTimeRewardMinutes") or 10),
+                "earnedRewardMinutes": int(policy.get("earnedRewardMinutes") or 0),
+                "vpn": policy.get("vpn", {}),
+                "tamper": policy.get("tamper", {}),
+                "schedules": policy.get("schedules", []),
+                "serviceActive": rc_svc == 0 and out_svc == "active",
+                "nftActive": rc_nft == 0,
+                "selinux": sel or "unknown",
+                "fedoraRelease": fed,
+            })
+        if parsed.path == "/api/logs":
+            rows = []
+            if DB_PATH.exists():
+                try:
+                    conn = sqlite3.connect(DB_PATH, timeout=5.0)
+                    conn.row_factory = sqlite3.Row
+                    rows = [dict(r) for r in conn.execute("SELECT timestamp, type, target, detail, layer, severity FROM logs ORDER BY id DESC LIMIT 200").fetchall()]
+                    conn.close()
+                except Exception:
+                    rows = []
+            return self._send_json(200, {"logs": rows})
+        return self._send_json(404, {"error": "Not found"})
+
+    def do_POST(self):
+        if not self._valid_host() or not self._check_csrf_and_origin():
+            return self._send_json(403, {"error": "طلب غير مصرّح به"})
+        parsed = urlparse(self.path)
+        body = self._read_json()
+        if body is None:
+            return self._send_json(400, {"error": "حجم الطلب غير صالح"})
+
+        policy = load_policy()
+        if parsed.path == "/api/auth/login":
+            if time.time() < FAIL_STATE["locked_until"]:
+                rem = int(FAIL_STATE["locked_until"] - time.time())
+                return self._send_json(429, {"error": f"تم إيقاف المحاولات مؤقتًا ({rem} ثانية)."})
+            secret = str(body.get("secret") or "").strip()
+            require_rec = is_hard_lock_active(policy)
+            if require_rec and not policy.get("adminAuth", {}).get("recoveryHashHex"):
+                return self._send_json(403, {"error": "القفل النهائي نشط ولا يوجد مفتاح استرداد مضبوط — انتظر انتهاء المدة."})
+            if not verify_secret(policy, secret, require_recovery=require_rec):
+                FAIL_STATE["count"] += 1
+                if FAIL_STATE["count"] >= 5:
+                    FAIL_STATE["count"] = 0
+                    FAIL_STATE["locked_until"] = time.time() + 300
+                log_event("auth_failed", "لوحة فيدورا", "محاولة كلمة مرور/مفتاح استرداد غير صحيحة.", "Local UI Gate", "critical")
+                err_msg = "القفل النهائي نشط: يجب إدخال مفتاح الاسترداد فقط." if require_rec else "كلمة المرور غير صحيحة."
+                return self._send_json(403 if require_rec else 401, {"error": err_msg})
+            FAIL_STATE["count"] = 0
+            tok = secrets.token_hex(32)
+            SESSIONS[tok] = time.time()
+            log_event("auth_unlocked", "لوحة فيدورا", "تم فتح جلسة المشرف بنجاح.", "Local UI Gate", "warn")
+            return self._send_json(200, {"token": tok})
+
+        if parsed.path == "/api/auth/logout":
+            auth_h = self.headers.get("Authorization") or ""
+            if auth_h.startswith("Bearer "):
+                SESSIONS.pop(auth_h[7:].strip(), None)
+            return self._send_json(200, {"ok": True})
+
+        if parsed.path == "/api/focus/complete":
+            mins = max(1, min(240, int(body.get("minutes") or 25)))
+            log_event("focus_session", f"جلسة تركيز ({mins} د)", "اكتملت جلسة التركيز من الواجهة المحلية.", "Focus Timer", "info")
+            if policy.get("earnTimeEnabled", True) and mins >= int(policy.get("earnTimeFocusMinutes") or 50):
+                reward = max(1, int(policy.get("earnTimeRewardMinutes") or 10))
+                policy["earnedRewardMinutes"] = int(policy.get("earnedRewardMinutes") or 0) + reward
+                apply_policy_to_system(policy)
+                log_event("earn_reward", f"+{reward} د", f"مكافأة إكمال جلسة تركيز ({mins} د).", "Earn-Time Engine", "info")
+            return self._send_json(200, {"ok": True})
+
+        # All mutating routes require admin auth when password is set
+        if not self._is_authed(policy):
+            return self._send_json(401, {"error": "يتطلب صلاحية المشرف."})
+
+        if parsed.path == "/api/auth/setup":
+            if policy.get("adminAuth", {}).get("hasPassword"):
+                return self._send_json(400, {"error": "كلمة المرور مضبوطة بالفعل."})
+            pw = str(body.get("password") or "")
+            if len(pw) < 8:
+                return self._send_json(400, {"error": "كلمة المرور قصيرة جدًا."})
+            salt_hex = secrets.token_hex(16)
+            iters = 120000
+            derived = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt_hex), iters).hex()
+            policy["adminAuth"] = {
+                "algorithm": "PBKDF2-HMAC-SHA256",
+                "iterations": iters,
+                "saltHex": salt_hex,
+                "hashHex": derived,
+                "recoveryHashHex": "",
+                "hasPassword": True,
+            }
+            apply_policy_to_system(policy)
+            log_event("policy_change", "كلمة مرور المشرف", "تم تعيين كلمة مرور المشرف لأول مرة.", "Local UI", "info")
+            return self._send_json(200, {"message": "تم تعيين كلمة مرور المشرف وتفعيل الحماية."})
+
+        if parsed.path == "/api/sites/add":
+            dom = normalize_domain(str(body.get("domain") or ""))
+            if not dom:
+                return self._send_json(400, {"error": "يرجى إدخال نطاق صحيح مثل youtube.com"})
+            mode = str(body.get("mode") or "always")
+            if mode not in ("always", "schedule", "budget"):
+                mode = "always"
+            try:
+                limit_min = max(0, min(720, int(body.get("dailyLimitMinutes") or 0)))
+            except Exception:
+                limit_min = 30 if mode == "budget" else 0
+            if not any(s.get("domain") == dom for s in policy.setdefault("sites", [])):
+                policy["sites"].insert(0, {"id": f"site-{int(time.time()*1000)}", "domain": dom, "category": "custom", "enabled": True, "mode": mode, "dailyLimitMinutes": limit_min, "usedTodayMinutes": 0, "includeSubdomains": True})
+                apply_policy_to_system(policy)
+                log_event("policy_change", dom, "إضافة موقع محظور وتطبيقه على النظام.", "Local UI", "info")
+            return self._send_json(200, {"message": f"تم حظر {dom} وتحديث قواعد النظام."})
+
+        if parsed.path == "/api/sites/preset":
+            presets = {
+                "social": ["facebook.com", "instagram.com", "tiktok.com", "x.com", "reddit.com", "snapchat.com"],
+                "video": ["youtube.com", "netflix.com", "twitch.tv", "dailymotion.com"],
+                "gaming": ["store.steampowered.com", "epicgames.com", "roblox.com", "discord.com"],
+                "vpn": ["protonvpn.com", "nordvpn.com", "mullvad.net", "torproject.org", "one.one.one.one"],
+            }
+            pkey = str(body.get("preset") or "")
+            items = presets.get(pkey)
+            if not items:
+                return self._send_json(400, {"error": "حزمة غير صالحة."})
+            existing = {s.get("domain") for s in policy.setdefault("sites", [])}
+            added = 0
+            for d in items:
+                if d not in existing:
+                    policy["sites"].insert(0, {"id": f"site-{int(time.time()*1000)}-{added}", "domain": d, "category": pkey if pkey != "vpn" else "custom", "enabled": True, "mode": "always", "dailyLimitMinutes": 0, "usedTodayMinutes": 0, "includeSubdomains": True})
+                    added += 1
+            apply_policy_to_system(policy)
+            log_event("policy_change", f"preset:{pkey}", f"تطبيق حزمة {pkey} ({added} مواقع جديدة).", "Local UI", "info")
+            return self._send_json(200, {"message": f"تمت إضافة {added} مواقع من الحزمة وتحديث القواعد."})
+
+        if parsed.path == "/api/sites/limit":
+            sid = str(body.get("id") or "")
+            try:
+                limit_min = max(0, min(720, int(body.get("dailyLimitMinutes") or 0)))
+            except Exception:
+                return self._send_json(400, {"error": "قيمة الحد اليومي غير صالحة."})
+            for s in policy.get("sites", []):
+                if s.get("id") == sid:
+                    s["dailyLimitMinutes"] = limit_min
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم تحديث الحد اليومي للموقع."})
+
+        if parsed.path == "/api/sites/toggle":
+            sid = str(body.get("id") or "")
+            for s in policy.get("sites", []):
+                if s.get("id") == sid:
+                    s["enabled"] = not bool(s.get("enabled"))
+            apply_policy_to_system(policy)
+            log_event("policy_change", sid, "تبديل حالة حظر موقع.", "Local UI", "info")
+            return self._send_json(200, {"message": "تم تحديث حالة الموقع."})
+
+        if parsed.path == "/api/sites/delete":
+            sid = str(body.get("id") or "")
+            policy["sites"] = [s for s in policy.get("sites", []) if s.get("id") != sid]
+            apply_policy_to_system(policy)
+            log_event("policy_change", sid, "حذف موقع من قائمة الحظر.", "Local UI", "warn")
+            return self._send_json(200, {"message": "تم حذف الموقع وتحديث القواعد."})
+
+        if parsed.path == "/api/apps/add":
+            proc = str(body.get("processName") or "").strip().lower()
+            name = str(body.get("name") or proc).strip()
+            flat = str(body.get("flatpakId") or "").strip()
+            mode = str(body.get("mode") or "always")
+            if mode not in ("always", "schedule", "budget"):
+                mode = "always"
+            try:
+                limit_min = max(0, min(720, int(body.get("dailyLimitMinutes") or 0)))
+            except Exception:
+                limit_min = 0
+            if not proc:
+                return self._send_json(400, {"error": "اسم العملية مطلوب."})
+            policy.setdefault("apps", []).insert(0, {"id": f"app-{int(time.time()*1000)}", "name": name, "processName": proc, "flatpakId": flat or None, "packageType": "flatpak" if flat else "rpm", "category": "custom", "enabled": True, "mode": mode, "dailyLimitMinutes": limit_min, "usedTodayMinutes": 0, "enforceMask": bool(flat)})
+            apply_policy_to_system(policy)
+            log_event("policy_change", proc, f"إضافة التطبيق {name} إلى قائمة الحظر.", "Local UI", "info")
+            return self._send_json(200, {"message": f"تم حظر التطبيق {name}."})
+
+        if parsed.path == "/api/apps/limit":
+            aid = str(body.get("id") or "")
+            try:
+                limit_min = max(0, min(720, int(body.get("dailyLimitMinutes") or 0)))
+            except Exception:
+                return self._send_json(400, {"error": "قيمة الحد اليومي غير صالحة."})
+            for a in policy.get("apps", []):
+                if a.get("id") == aid:
+                    a["dailyLimitMinutes"] = limit_min
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم تحديث الحد اليومي للتطبيق."})
+
+        if parsed.path == "/api/apps/toggle":
+            aid = str(body.get("id") or "")
+            for a in policy.get("apps", []):
+                if a.get("id") == aid:
+                    a["enabled"] = not bool(a.get("enabled"))
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم تحديث حالة التطبيق."})
+
+        if parsed.path == "/api/apps/delete":
+            aid = str(body.get("id") or "")
+            policy["apps"] = [a for a in policy.get("apps", []) if a.get("id") != aid]
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم حذف التطبيق."})
+
+        if parsed.path == "/api/allowlist/toggle":
+            policy["allowlistMode"] = not bool(policy.get("allowlistMode"))
+            apply_policy_to_system(policy)
+            log_event("policy_change", "allowlistMode", "تبديل وضع القائمة البيضاء.", "Local UI", "warn")
+            return self._send_json(200, {"message": "تم تحديث وضع القائمة البيضاء."})
+
+        if parsed.path == "/api/allowlist/add":
+            dom = normalize_domain(str(body.get("domain") or ""))
+            if not dom:
+                return self._send_json(400, {"error": "نطاق غير صالح."})
+            lst = policy.setdefault("allowlistDomains", [])
+            if dom not in lst:
+                lst.append(dom)
+                apply_policy_to_system(policy)
+                log_event("policy_change", dom, "إضافة نطاق إلى القائمة البيضاء.", "Local UI", "info")
+            return self._send_json(200, {"message": f"تم السماح بـ {dom} في القائمة البيضاء."})
+
+        if parsed.path == "/api/allowlist/delete":
+            dom = normalize_domain(str(body.get("domain") or ""))
+            policy["allowlistDomains"] = [d for d in policy.get("allowlistDomains", []) if normalize_domain(str(d)) != dom]
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تمت إزالة النطاق من القائمة البيضاء."})
+
+        if parsed.path == "/api/exceptions/add":
+            raw_target = str(body.get("target") or "").strip().lower()
+            ttype = str(body.get("targetType") or "site")
+            if ttype not in ("site", "app") or not raw_target:
+                return self._send_json(400, {"error": "بيانات الاستثناء غير صالحة."})
+            target = normalize_domain(raw_target) if ttype == "site" else raw_target
+            if not target:
+                return self._send_json(400, {"error": "يرجى إدخال نطاق أو اسم عملية صحيح."})
+            try:
+                dur = int(body.get("durationMinutes") or 5)
+            except Exception:
+                dur = 5
+            if dur not in (5, 10, 15):
+                dur = 5
+            now_ms = int(time.time() * 1000)
+            policy.setdefault("tempExceptions", []).insert(0, {
+                "id": f"ex-{now_ms}",
+                "target": target,
+                "targetType": ttype,
+                "durationMinutes": dur,
+                "createdAt": now_ms,
+                "expiresAt": now_ms + dur * 60 * 1000,
+            })
+            apply_policy_to_system(policy)
+            log_event("temp_exception", target, f"منح استثناء طوارئ مؤقت لمدة {dur} دقيقة.", "Local UI", "warn")
+            return self._send_json(200, {"message": f"تم منح استثناء مؤقت لـ {target} لمدة {dur} دقيقة."})
+
+        if parsed.path == "/api/schedules/add":
+            name = str(body.get("name") or "").strip()
+            start_t = str(body.get("startTime") or "09:00").strip()
+            end_t = str(body.get("endTime") or "17:00").strip()
+            if not name or not re.match(r"^\d{2}:\d{2}$", start_t) or not re.match(r"^\d{2}:\d{2}$", end_t):
+                return self._send_json(400, {"error": "بيانات الجدول غير صالحة."})
+            days = [int(d) for d in (body.get("days") or [0, 1, 2, 3, 4]) if str(d).isdigit() and 0 <= int(d) <= 6]
+            policy.setdefault("schedules", []).append({
+                "id": f"sch-{int(time.time()*1000)}",
+                "name": name,
+                "mode": "strict",
+                "startTime": start_t,
+                "endTime": end_t,
+                "days": days or [0, 1, 2, 3, 4],
+                "enabled": True,
+                "strictLockDuringSlot": True,
+            })
+            apply_policy_to_system(policy)
+            log_event("policy_change", name, f"إضافة جدول {start_t}–{end_t}.", "Local UI", "info")
+            return self._send_json(200, {"message": f"تمت إضافة الجدول {name}."})
+
+        if parsed.path == "/api/schedules/toggle":
+            sid = str(body.get("id") or "")
+            for slot in policy.get("schedules", []):
+                if slot.get("id") == sid:
+                    slot["enabled"] = not bool(slot.get("enabled"))
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم تحديث حالة الجدول."})
+
+        if parsed.path == "/api/schedules/delete":
+            sid = str(body.get("id") or "")
+            policy["schedules"] = [slot for slot in policy.get("schedules", []) if slot.get("id") != sid]
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم حذف الجدول."})
+
+        if parsed.path == "/api/sites/import":
+            raw_text = str(body.get("text") or "")
+            mode = str(body.get("mode") or "always")
+            if mode not in ("always", "schedule"):
+                mode = "always"
+            existing = {s.get("domain") for s in policy.setdefault("sites", [])}
+            added = 0
+            for line in raw_text.splitlines():
+                if added >= 500:
+                    break
+                ln = line.strip()
+                if not ln or ln.startswith("#") or ln.startswith("!"):
+                    continue
+                m = re.match(r"^(?:0\.0\.0\.0|127\.0\.0\.1|::)\s+(\S+)", ln)
+                cand = m.group(1) if m else re.sub(r"^\|\||\^.*$", "", ln)
+                dom = normalize_domain(cand)
+                if dom and dom not in ("localhost", "localhost.localdomain") and dom not in existing:
+                    existing.add(dom)
+                    policy["sites"].insert(0, {"id": f"site-{int(time.time()*1000)}-{added}", "domain": dom, "category": "custom", "enabled": True, "mode": mode, "dailyLimitMinutes": 0, "usedTodayMinutes": 0, "includeSubdomains": True})
+                    added += 1
+            if added > 0:
+                apply_policy_to_system(policy)
+                log_event("policy_change", f"import:{added}", f"استيراد {added} نطاقات من قائمة حظر / ملف hosts.", "Local UI", "info")
+            return self._send_json(200, {"message": f"تم استيراد {added} نطاقات جديدة وتطبيقها على النظام."})
+
+        if parsed.path == "/api/blockpage/save":
+            msg = str(body.get("message") or "").strip()[:300]
+            if not msg:
+                return self._send_json(400, {"error": "الرسالة فارغة."})
+            policy.setdefault("tamper", {})["blockPageMessage"] = msg
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم حفظ رسالة شاشة الحظر المحلية."})
+
+        if parsed.path == "/api/hardlock/set":
+            try:
+                hours = int(body.get("hours") or 0)
+            except Exception:
+                hours = 0
+            if hours not in (2, 6, 12, 24):
+                return self._send_json(400, {"error": "مدة القفل غير صالحة."})
+            now_ms = int(time.time() * 1000)
+            new_until = now_ms + hours * 3600 * 1000
+            cur_until = int(policy.get("hardLockUntil") or 0)
+            if cur_until > new_until:
+                return self._send_json(400, {"error": "لا يمكن تقصير قفل زمني نهائي نشط."})
+            policy["hardLockUntil"] = new_until
+            policy["hardLockReason"] = str(body.get("reason") or "قفل امتحانات")[:120]
+            apply_policy_to_system(policy)
+            log_event("hard_lock", f"{hours} س", f"تفعيل القفل الزمني النهائي: {policy['hardLockReason']}", "Hard Lock Gate", "critical")
+            return self._send_json(200, {"message": f"تم تفعيل القفل النهائي لمدة {hours} ساعة."})
+
+        if parsed.path == "/api/sleeplock/save":
+            start_t = str(body.get("startTime") or "23:00").strip()
+            end_t = str(body.get("endTime") or "06:00").strip()
+            if not re.match(r"^\d{2}:\d{2}$", start_t) or not re.match(r"^\d{2}:\d{2}$", end_t):
+                return self._send_json(400, {"error": "صيغة الوقت غير صالحة."})
+            policy["sleepLockEnabled"] = bool(body.get("enabled"))
+            policy["sleepLockStart"] = start_t
+            policy["sleepLockEnd"] = end_t
+            apply_policy_to_system(policy)
+            return self._send_json(200, {"message": "تم تحديث إعدادات قفل النوم اليومي."})
+
+        if parsed.path == "/api/rewards/redeem":
+            sid = str(body.get("siteId") or "")
+            try:
+                mins = int(body.get("minutes") or 10)
+            except Exception:
+                mins = 10
+            if mins <= 0 or mins > 60:
+                return self._send_json(400, {"error": "قيمة غير صالحة."})
+            bal = int(policy.get("earnedRewardMinutes") or 0)
+            if bal < mins:
+                return self._send_json(400, {"error": "رصيد المكافأة غير كافٍ."})
+            target_site = next((s for s in policy.get("sites", []) if s.get("id") == sid and s.get("mode") == "budget"), None)
+            if not target_site:
+                return self._send_json(400, {"error": "الموقع المختار غير متاح بنمط الحد اليومي."})
+            target_site["dailyLimitMinutes"] = min(720, int(target_site.get("dailyLimitMinutes") or 0) + mins)
+            policy["earnedRewardMinutes"] = bal - mins
+            apply_policy_to_system(policy)
+            log_event("earn_reward", target_site.get("domain", sid), f"استبدال {mins} دقائق مكافأة لرفع الحد اليومي.", "Earn-Time Engine", "info")
+            return self._send_json(200, {"message": f"تمت إضافة {mins} دقيقة إلى {target_site.get('domain')}."})
+
+        if parsed.path == "/api/toggle":
+            allowed_keys = {
+                "vpn": {
+                    "blockOpenVpn", "blockWireGuard", "blockIpsec", "blockPptpL2tp",
+                    "blockWarp", "blockTor", "blockShadowsocks", "blockQuic",
+                    "blockDohDot", "blockProxyExtensions", "blockBrowserVpnFlags",
+                    "applyFlatpakBrowsers", "killTunnelInterfaces",
+                    "enforceWildcardDns", "enforceKernelNftables",
+                    "enforceSafeSearch", "familyDnsEnabled",
+                },
+                "tamper": {
+                    "immutableConfigs", "systemdWatchdog", "polkitLock",
+                    "selinuxEnforce", "blockFlatpakBypass", "preventHostsEdit",
+                    "lockDuringFocus", "desktopNotifications", "installSystemTray",
+                    "autoEscalateEnabled", "preventClockTamper",
+                    "blockAltBrowsers", "blockPortableApps", "customBlockPageEnabled",
+                },
+            }
+            section = str(body.get("section") or "")
+            key = str(body.get("key") or "")
+            if section in allowed_keys and key in allowed_keys[section]:
+                policy.setdefault(section, {})[key] = not bool(policy.get(section, {}).get(key))
+                apply_policy_to_system(policy)
+                log_event("policy_change", f"{section}.{key}", "تعديل إعداد حماية من الواجهة المحلية.", "Local UI", "info")
+                return self._send_json(200, {"message": "تم تحديث طبقة الحماية وإعادة تطبيق القواعد."})
+            return self._send_json(400, {"error": "خيار غير صالح."})
+
+        return self._send_json(404, {"error": "Not found"})
+
+def main():
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    server.serve_forever()
+
+if __name__ == "__main__":
+    main()
+
+HISN_UI_SRV_EOF
+chmod 755 /usr/local/bin/hisn-ui-server.py
+
+cat << 'HISN_GUI_EOF' > /usr/local/bin/hisn-gui.py
+#!/usr/bin/env python3
+"""
+حصن فيدورا — تطبيق سطح مكتب أصلي لنظام Fedora (GTK + WebKit2GTK)
+يفتح التطبيق في نافذة Fedora مستقلة تمامًا (بدون متصفح وبدون Tkinter) مع دعم عربي RTL كامل عبر HarfBuzz/Pango.
+"""
+import json
+import sqlite3
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+URL = "http://127.0.0.1:47820"
+PUBLIC_VIEW_PATH = Path("/etc/hisn-fedora/public-view.json")
+POLICY_PATH = Path("/etc/hisn-fedora/policy.json")
+DB_PATH = Path("/var/lib/hisn-fedora/usage.db")
+
+def wait_for_backend(timeout=4.0) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with urllib.request.urlopen(URL + "/api/health", timeout=0.6) as r:
+                if r.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.25)
+    return False
+
+def load_local_view() -> dict:
+    for path in (PUBLIC_VIEW_PATH, POLICY_PATH):
+        try:
+            if path.exists():
+                return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+    return {}
+
+def run_native_webkit(Gtk, WebKit2, Gdk):
+    settings = WebKit2.Settings()
+    settings.set_enable_javascript(True)
+    settings.set_enable_developer_extras(False)
+    settings.set_allow_file_access_from_file_urls(False)
+
+    win = Gtk.Window(title="حصن فيدورا")
+    win.set_wmclass("hisn-fedora", "hisn-fedora")
+    win.set_default_size(1240, 800)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    win.set_icon_name("security-high")
+    try:
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+    except Exception:
+        pass
+
+    webview = WebKit2.WebView.new_with_settings(settings)
+    # Disable browser context menu so it feels strictly like a native desktop app
+    webview.connect("context-menu", lambda *_args: True)
+    # Block navigating away to external websites inside the desktop window
+    def on_decide_policy(_view, decision, decision_type):
+        if decision_type == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            req = decision.get_navigation_action().get_request()
+            uri = req.get_uri() if req else ""
+            if uri and not (uri.startswith(URL) or uri.startswith("data:") or uri.startswith("about:")):
+                decision.ignore()
+                return True
+        return False
+    webview.connect("decide-policy", on_decide_policy)
+
+    if wait_for_backend(5.0):
+        webview.load_uri(URL)
+    else:
+        msg = (
+            "<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'>"
+            "<body style='font-family:Noto Sans Arabic,sans-serif;background:#F6F7F9;color:#0F172A;display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>"
+            "<div style='background:#fff;border:1px solid #E2E6EC;border-radius:12px;padding:28px;max-width:460px;text-align:center'>"
+            "<h2 style='margin:0 0 10px'>خدمة حصن فيدورا متوقفة</h2>"
+            "<p style='font-size:14px;color:#475569'>شغّل الأمر التالي في الطرفية ثم أعد فتح التطبيق:</p>"
+            "<code dir='ltr' style='display:block;background:#0F172A;color:#fff;padding:10px;border-radius:8px;margin-top:12px'>sudo systemctl restart hisn-ui.service</code>"
+            "</div></body></html>"
+        )
+        webview.load_html(msg, URL)
+
+    win.add(webview)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+def run_native_gtk_fallback(Gtk):
+    """واجهة GTK3 أصلية بديلة بالكامل بتشكيل عربي Pango/HarfBuzz سليم إذا لم تتوفر WebKit2GTK"""
+    try:
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
+    except Exception:
+        pass
+
+    data = load_local_view()
+    sites = data.get("sites", [])
+    apps = data.get("apps", [])
+
+    win = Gtk.Window(title="حصن فيدورا")
+    win.set_wmclass("hisn-fedora", "hisn-fedora")
+    win.set_default_size(900, 580)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    win.set_icon_name("security-high")
+
+    vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    win.add(vbox)
+
+    header = Gtk.HeaderBar()
+    header.set_show_close_button(True)
+    header.props.title = "حصن فيدورا"
+    header.props.subtitle = data.get("profileName", "الحماية الصارمة ومضاد الـ VPN")
+    win.set_titlebar(header)
+
+    stack = Gtk.Stack()
+    stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+    sidebar = Gtk.StackSidebar()
+    sidebar.set_stack(stack)
+    sidebar.set_size_request(210, -1)
+
+    hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+    hbox.pack_start(sidebar, False, False, 0)
+    hbox.pack_start(stack, True, True, 0)
+    vbox.pack_start(hbox, True, True, 0)
+
+    # Sites page
+    site_store = Gtk.ListStore(str, str, str)
+    for s in sites:
+        site_store.append([str(s.get("domain", "")), str(s.get("mode", "")), "مفعّل" if s.get("enabled") else "متوقف"])
+    site_view = Gtk.TreeView(model=site_store)
+    for i, col_title in enumerate(["النطاق", "النمط", "الحالة"]):
+        col = Gtk.TreeViewColumn(col_title, Gtk.CellRendererText(), text=i)
+        site_view.append_column(col)
+    sw1 = Gtk.ScrolledWindow()
+    sw1.add(site_view)
+    stack.add_titled(sw1, "sites", "المواقع المحظورة")
+
+    # Apps page
+    app_store = Gtk.ListStore(str, str, str)
+    for a in apps:
+        app_store.append([str(a.get("name", "")), str(a.get("processName", "")), "مفعّل" if a.get("enabled") else "متوقف"])
+    app_view = Gtk.TreeView(model=app_store)
+    for i, col_title in enumerate(["التطبيق", "العملية", "الحالة"]):
+        col = Gtk.TreeViewColumn(col_title, Gtk.CellRendererText(), text=i)
+        app_view.append_column(col)
+    sw2 = Gtk.ScrolledWindow()
+    sw2.add(app_view)
+    stack.add_titled(sw2, "apps", "التطبيقات المحظورة")
+
+    # Logs page
+    log_store = Gtk.ListStore(str, str, str, str)
+    try:
+        if DB_PATH.exists():
+            conn = sqlite3.connect(DB_PATH, timeout=5.0)
+            for row in conn.execute("SELECT timestamp, type, target, detail FROM logs ORDER BY id DESC LIMIT 100"):
+                log_store.append([str(x) for x in row])
+            conn.close()
+    except Exception:
+        pass
+    log_view = Gtk.TreeView(model=log_store)
+    for i, col_title in enumerate(["الوقت", "النوع", "الهدف", "التفاصيل"]):
+        col = Gtk.TreeViewColumn(col_title, Gtk.CellRendererText(), text=i)
+        log_view.append_column(col)
+    sw3 = Gtk.ScrolledWindow()
+    sw3.add(log_view)
+    stack.add_titled(sw3, "logs", "سجلات الاستخدام")
+
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+def main():
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk, Gdk
+    except Exception:
+        print("يرجى تثبيت حزم GTK لتشغيل تطبيق سطح المكتب:")
+        print("  sudo dnf install -y python3-gobject gtk3 webkit2gtk4.1")
+        sys.exit(1)
+
+    try:
+        try:
+            gi.require_version("WebKit2", "4.1")
+        except ValueError:
+            gi.require_version("WebKit2", "4.0")
+        from gi.repository import WebKit2
+        run_native_webkit(Gtk, WebKit2, Gdk)
+    except Exception:
+        run_native_gtk_fallback(Gtk)
+
+if __name__ == "__main__":
+    main()
+
+HISN_GUI_EOF
+chmod 755 /usr/local/bin/hisn-gui.py
+ln -sf /usr/local/bin/hisn-gui.py /usr/local/bin/hisn-fedora
+
+cat << 'HISN_UI_SVC_EOF' > /etc/systemd/system/hisn-ui.service
+[Unit]
+Description=Hisn Fedora Local Control Backend (127.0.0.1 only)
+After=hisn-fedora.service network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/hisn-ui-server.py
+Restart=always
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target
+HISN_UI_SVC_EOF
+
+cat << 'HISN_DESKTOP_EOF' > /usr/share/applications/hisn-fedora.desktop
+[Desktop Entry]
+Name=حصن فيدورا
+GenericName=حظر صارم ومضاد للـ VPN
+Comment=تطبيق سطح مكتب لحظر المواقع والتطبيقات وإدارة الإنتاجية
+Exec=/usr/local/bin/hisn-fedora
+Icon=security-high
+StartupWMClass=hisn-fedora
+Terminal=false
+Type=Application
+Categories=Utility;System;Security;
+HISN_DESKTOP_EOF
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+
+# System tray applet disabled
+
+flatpak mask "com.valvesoftware.Steam" 2>/dev/null || true
+
+cat << 'HISN_SVC_EOF' > /etc/systemd/system/hisn-fedora.service
+[Unit]
+Description=Hisn Fedora Strict Blocker & Anti-VPN Daemon
+After=network-online.target firewalld.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/hisn-daemon.py
+Restart=always
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target
+HISN_SVC_EOF
+
+cat << 'HISN_WD_SVC_EOF' > /etc/systemd/system/hisn-watchdog.service
+[Unit]
+Description=Hisn Fedora Mutual Watchdog Check
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'systemctl is-active --quiet hisn-fedora.service || systemctl start hisn-fedora.service; nft list table inet hisn_guard >/dev/null 2>&1 || nft -f /etc/nftables.d/hisn.nft'
+HISN_WD_SVC_EOF
+
+cat << 'HISN_WD_TMR_EOF' > /etc/systemd/system/hisn-watchdog.timer
+[Unit]
+Description=Run Hisn Fedora Watchdog every 15s
+
+[Timer]
+OnBootSec=10s
+OnUnitActiveSec=15s
+
+[Install]
+WantedBy=timers.target
+HISN_WD_TMR_EOF
+
+restorecon -Rv /etc/hisn-fedora /etc/NetworkManager/dispatcher.d /usr/local/bin /etc/opt/chrome/policies /etc/firefox/policies /etc/systemd/resolved.conf.d >/dev/null 2>&1 || true
+
+systemctl daemon-reload
+systemctl enable --now hisn-fedora.service
+systemctl enable --now hisn-ui.service
+systemctl enable --now hisn-watchdog.timer
+
+sleep 1
+if ! systemctl is-active --quiet hisn-fedora.service; then
+  echo "⚠ تعذّر تشغيل خدمة hisn-fedora.service — التفاصيل:"
+  journalctl -u hisn-fedora.service -n 20 --no-pager || true
+else
+  echo "  ✓ خدمة hisn-fedora.service تعمل بنجاح."
+fi
+
+
+echo "[7/8] تفعيل الحماية ضد التجاوز والتعديل (chattr +i)..."
+for f in /etc/hosts /etc/hisn-fedora/policy.json /etc/hisn-fedora/hosts.hisn /etc/nftables.d/hisn.nft /etc/systemd/resolved.conf.d/hisn-dns.conf /etc/opt/chrome/policies/managed/hisn.json /etc/chromium/policies/managed/hisn.json /etc/brave/policies/managed/hisn.json /etc/firefox/policies/policies.json /usr/lib64/firefox/distribution/policies.json /usr/local/bin/hisn-daemon.py; do
+  if [[ -f "$f" ]]; then
+    chattr +i "$f" 2>/dev/null || true
+  fi
+done
+
+
+echo "[8/8] اكتمل التثبيت!"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo "مهم: أعد تشغيل المتصفح (Chrome / Firefox / Brave) لتفعيل السياسات الجديدة."
+echo "✓ تشغيل التطبيق الأصلي: ابحث عن «حصن فيدورا» في قائمة التطبيقات أو نفّذ: hisn-fedora"
+echo "✓ حالة الخدمة:    sudo hisn-ctl status"
+echo "✓ تشخيص شامل:     sudo hisn-ctl diagnose"
+echo "✓ عرض السجلات:    sudo hisn-ctl logs"
+echo "✓ تصدير السجلات:  sudo hisn-ctl export-logs --format json > usage.json"
+echo "✓ فك القفل مؤقتًا: sudo hisn-ctl unlock"
+echo "✓ إزالة البرنامج:  sudo hisn-ctl uninstall"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

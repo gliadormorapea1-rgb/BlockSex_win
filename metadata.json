@@ -1,0 +1,6 @@
+{
+  "name": "حصن فيدورا — لوحة التحكم ومولّد المثبّت",
+  "description": "لوحة تحكم عربية لإدارة سياسات حصن فيدورا لحظر المواقع والتطبيقات ومضاد الـ VPN وتوليد سكريبت التثبيت install-hisn-fedora.sh لنظام Fedora Linux.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
