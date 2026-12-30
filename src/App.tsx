@@ -104,14 +104,14 @@ export default function App() {
 
   const handleInstallApp = useCallback(async () => {
     if (!installPrompt) {
-      notify('للتثبيت: افتح الموقع من Chrome أو Edge على Windows، ثم اختر أيقونة التثبيت بجوار شريط العنوان أو من القائمة ← تثبيت حصن ويندوز. يلزم فتح التطبيق عبر HTTPS.');
+      setToast('للتثبيت: افتح الموقع من Chrome أو Edge على Windows، ثم اختر أيقونة التثبيت بجوار شريط العنوان أو من القائمة ← تثبيت حصن ويندوز. يلزم فتح التطبيق عبر HTTPS.');
       return;
     }
     await installPrompt.prompt();
     const choice = await installPrompt.userChoice;
     setInstallPrompt(null);
-    if (choice.outcome === 'accepted') notify('تم قبول تثبيت التطبيق.');
-  }, [installPrompt, notify]);
+    if (choice.outcome === 'accepted') setToast('تم قبول تثبيت التطبيق.');
+  }, [installPrompt]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
