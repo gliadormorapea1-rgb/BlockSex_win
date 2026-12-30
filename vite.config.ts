@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative URLs keep the PWA working on GitHub Pages project paths.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
