@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "حصن ويندوز",
+  "short_name": "حصن ويندوز",
+  "description": "لوحة تحكم حصن ويندوز لإدارة السياسات وتوليد مثبّت الحماية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B111B",
+  "theme_color": "#0B111B",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
