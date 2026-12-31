@@ -79,10 +79,6 @@
         "filter": [
           "**/*"
         ]
-      },
-      {
-        "from": "installer/install-runtime.ps1",
-        "to": "install-runtime.ps1"
       }
     ],
     "electronLanguages": [
