@@ -69,6 +69,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "حصن ويندوز",
       "allowElevation": true,
+      "requestedExecutionLevel": "requireAdministrator",
       "include": "installer/installer.nsh"
     },
     "artifactName": "${productName}-${version}-setup.${ext}",
