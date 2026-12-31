@@ -65,13 +65,32 @@ public sealed class PolicyEnforcer
             {
                 if (!app.TryGetProperty("enabled", out var enabled) || !enabled.GetBoolean()) continue;
                 if (!app.TryGetProperty("mode", out var mode) || mode.GetString() != "always") continue;
-                var exe = app.TryGetProperty("exeName", out var exeElement) ? exeElement.GetString() : null;
-                if (string.IsNullOrWhiteSpace(exe) && app.TryGetProperty("processName", out var processElement))
-                    exe = processElement.GetString();
-                var clean = Path.GetFileName((exe ?? string.Empty).Trim());
-                if (clean.Length is > 0 and <= 128 && clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                    !ProtectedProcesses.Contains(clean))
-                    executables.Add(clean);
+                var fullPath = app.TryGetProperty("executablePath", out var pathElement) ? pathElement.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(fullPath))
+                {
+                    try
+                    {
+                        var normalizedPath = Path.GetFullPath(fullPath.Trim());
+                        if (Path.IsPathFullyQualified(normalizedPath) &&
+                            normalizedPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                            !ProtectedProcesses.Contains(Path.GetFileName(normalizedPath)))
+                            executables.Add(normalizedPath);
+                    }
+                    catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+                    {
+                        _logger.LogWarning("Ignoring invalid executable path in policy: {Path}", fullPath);
+                    }
+                }
+                else
+                {
+                    var exe = app.TryGetProperty("exeName", out var exeElement) ? exeElement.GetString() : null;
+                    if (string.IsNullOrWhiteSpace(exe) && app.TryGetProperty("processName", out var processElement))
+                        exe = processElement.GetString();
+                    var clean = Path.GetFileName((exe ?? string.Empty).Trim());
+                    if (clean.Length is > 0 and <= 128 && clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                        !ProtectedProcesses.Contains(clean))
+                        executables.Add(clean);
+                }
             }
         }
 
@@ -147,8 +166,11 @@ public sealed class PolicyEnforcer
                     try
                     {
                         var actualPath = process.MainModule?.FileName;
-                        if (actualPath is null || !string.Equals(Path.GetFileName(actualPath), exe, StringComparison.OrdinalIgnoreCase))
-                            continue;
+                        if (actualPath is null) continue;
+                        var matches = Path.IsPathFullyQualified(exe)
+                            ? string.Equals(Path.GetFullPath(actualPath), exe, StringComparison.OrdinalIgnoreCase)
+                            : string.Equals(Path.GetFileName(actualPath), exe, StringComparison.OrdinalIgnoreCase);
+                        if (!matches) continue;
                         process.Kill(entireProcessTree: true);
                         _logger.LogWarning("Blocked process {Executable} with PID {ProcessId}.", exe, process.Id);
                     }
