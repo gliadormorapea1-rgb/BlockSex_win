@@ -1,4 +1,4 @@
-name: Windows desktop installer # includes Firefox, schedule, exception and full-policy engine checks
+name: Windows desktop installer # includes Firefox, schedule, exception, and full-policy engine build checks
 
 on:
   push:
