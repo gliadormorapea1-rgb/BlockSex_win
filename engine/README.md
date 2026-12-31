@@ -1,34 +1,36 @@
-# Hisn Windows native engine — first implementation milestone
+# Hisn Windows — Native Protection Engine
 
-This folder introduces the Windows-native service foundation. The desktop React/Electron interface is not yet connected to this service, so existing UI policy edits must **not** be described as applied system protection.
+The Windows desktop application has one user-facing installer and one Windows service. Electron is the control UI; the service remains independent so enforcement can continue when the UI closes.
 
-## Technology choice
+## Runtime architecture
 
-- C# / .NET 8 Windows Worker Service for the privileged service and Windows integration.
-- Electron remains the desktop presentation layer.
-- A future kernel-level Windows Filtering Platform (WFP) callout driver may be required for stronger network enforcement and VPN-tunnel controls. A user-mode service alone cannot guarantee resistance to a local administrator or every VPN/proxy implementation.
+- **Desktop UI:** Electron + React.
+- **Protection service:** .NET 8 Windows Worker Service named `HisnWindowsEngine`, running as LocalSystem after an elevated machine-wide installation.
+- **Local IPC:** `HisnWindows.Control` named pipe. The service accepts multiple pipe clients, while serializing command execution to keep policy mutations ordered. The desktop client retries transient pipe-startup and busy-pipe failures.
+- **Uninstall authorization:** a small WinForms helper. It uses the same installed .NET Desktop Runtime as the service rather than carrying a second self-contained runtime.
+- **Persistent state:** `%ProgramData%\HisnWindows`; application upgrades must preserve this directory.
 
-## Implemented in this milestone
+## Build and publish
 
-- Windows Service host named HisnWindowsEngine.
-- Local named-pipe control endpoint HisnWindows.Control.
-- Read-only status request.
-- Administrator-identity check before changing firewall policy.
-- Validated IPv4/IPv6 outbound blocking and removal using Windows Defender Firewall (netsh.exe).
-- Firewall rule names are owned by the HisnWindows prefix and are deterministic per address.
+Both .NET components are framework-dependent single-file apphosts. The installer checks for .NET 8 Desktop Runtime x64 and downloads the official Microsoft installer only when needed. The downloaded installer signature is verified before execution.
 
-## Not implemented yet
+```powershell
+dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
+dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
+```
 
-- Installer registration, service recovery configuration, service DACL hardening, and signed release.
-- Electron-to-service IPC bridge and UI state reconciliation.
-- Domain/DNS filtering, IPv6/DNS leak prevention, VPN adapter/tunnel policy, proxy detection, or WFP enforcement.
-- Application execution control (AppLocker/WDAC policy integration), protected path policy, schedules, or tamper audit.
-- A complete, tested recovery/uninstall workflow.
+## Implemented service responsibilities
 
-## Security model and limits
+- Authenticated administrator password verification and rotation, with DPAPI-protected credential storage and expiring in-memory sessions.
+- Managed Windows hosts entries and periodic reassertion.
+- Process termination for configured executable names/paths, with protected Windows process exclusions.
+- Managed Chrome and Edge policy settings with periodic reassertion.
+- Firewall, DNS, and VPN-related policy operations where the corresponding manager reports success.
 
-No Windows application can make itself absolutely impossible to uninstall by the device owner or a local administrator. This project will use legitimate elevation, service ACLs, protected configuration, audit logging, and an authenticated recovery/uninstall path. It will not hide persistence, disable security tools, or make recovery impossible.
+The UI must not present a selected option as proof that its Windows enforcement succeeded. Always inspect the command result and test the behavior on the target Windows build.
 
-The service grants authenticated local users access to the pipe but only exposes a read-only status operation to non-administrators. Policy-changing commands are checked against the connecting Windows identity while impersonating that client. Do not expose a privileged command without adding validation, authorization, audit logging, and tests.
+## Security boundaries
 
-VPN blocking cannot be guaranteed by a list of ports or process names: protocols can change ports, tunnel through HTTPS, use IPv6, or use custom endpoints. A robust future design needs explicit egress policy and WFP-level enforcement, plus careful allowlisting so ordinary network access is not accidentally cut off.
+A standard user should not be able to modify service-owned state or issue privileged policy commands. The pipe is local and commands are validated/authorized by the service. The UI is not trusted as an authorization boundary.
+
+A local Windows administrator or device owner can ultimately take control of the machine, change boot configuration, use recovery media, remove the service, or reinstall Windows. This product does not claim absolute tamper-proofing or kernel-level network enforcement. Stronger application control requires supported Windows AppLocker/WDAC policies; stronger network enforcement may require Windows Filtering Platform integration and dedicated bypass testing.
