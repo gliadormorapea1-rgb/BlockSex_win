@@ -173,7 +173,7 @@ export default function App() {
         if (active) setToast(error instanceof Error ? error.message : 'تعذر الاتصال بمحرك تطبيق السياسات.');
       });
     return () => { active = false; };
-  }, [authenticated, adminSessionToken, engineStatus.ok, policy.sites, policy.apps, policy.vpn]);
+  }, [authenticated, adminSessionToken, engineStatus.ok, policy]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
