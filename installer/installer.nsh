@@ -47,8 +47,15 @@
 !macroend
 
 !macro customUnInstall
-  ; Official uninstall is intentionally retained for the device owner/admin.
-  ; Do not leave a hidden service running after the product is uninstalled.
+  ; Verify through the service; never put the password in command-line arguments.
+  ; Fail closed if the helper cannot reach the service.
+  DetailPrint "Verifying administrator password before uninstall..."
+  ExecWait '"$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe"' $0
+  \${If} $0 != 0
+    MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة حصن ويندوز."
+    Abort
+  \${EndIf}
+
   DetailPrint "Stopping Hisn Windows protection service..."
   nsExec::ExecToLog '"$SYSDIR\sc.exe" stop HisnWindowsEngine'
   Pop $0
