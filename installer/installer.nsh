@@ -22,6 +22,10 @@
       File /oname=HisnWindows-Upgrade-Uninstaller.exe "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
       CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-Upgrade-Uninstaller.exe" "$INSTDIR\${UNINSTALL_FILENAME}"
       IfErrors upgrade_uninstaller_copy_failed
+      Goto upgrade_init_done
+      upgrade_uninstaller_copy_failed:
+        MessageBox MB_ICONSTOP "تعذر تجهيز برنامج الإزالة المصحح. لم يتم تغيير النسخة المثبتة."
+        Abort
     !else
       MessageBox MB_ICONSTOP "ملف ترقية برنامج الإزالة غير موجود. لم يتم تغيير النسخة المثبتة."
       Abort
@@ -35,9 +39,6 @@
       Abort
     upgrade_helper_missing:
       MessageBox MB_ICONSTOP "ملف أداة التحقق من كلمة المرور غير موجود بعد التجهيز. أُوقف التحديث بأمان."
-      Abort
-    upgrade_uninstaller_copy_failed:
-      MessageBox MB_ICONSTOP "تعذر تجهيز برنامج الإزالة المصحح. لم يتم تغيير النسخة المثبتة."
       Abort
     upgrade_uninstaller_missing:
       MessageBox MB_ICONSTOP "تعذر العثور على برنامج إزالة النسخة الحالية. أُوقف التحديث دون حذف بيانات الحماية."
