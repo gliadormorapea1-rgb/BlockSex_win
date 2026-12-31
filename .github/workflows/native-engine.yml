@@ -16,22 +16,14 @@ permissions:
   contents: read
 
 jobs:
-  build-engine:
+  validate-engine:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      - name: Restore
-        run: dotnet restore engine/Hisn.Engine/Hisn.Engine.csproj
-      - name: Build
-        run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --no-restore
-      - name: Publish self-contained service
-        run: dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/publish
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Hisn-Windows-Native-Engine
-          path: engine/publish/**
-          if-no-files-found: error
-          retention-days: 30
+      - name: Build protection service
+        run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release
+      - name: Build uninstall authorization helper
+        run: dotnet build engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release
