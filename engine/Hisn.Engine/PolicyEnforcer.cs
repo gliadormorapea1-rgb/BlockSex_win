@@ -208,9 +208,9 @@ public sealed class PolicyEnforcer
                 foreach (var domain in _blockedDomains)
                 {
                     block.Append("0.0.0.0 ").AppendLine(domain);
-                    block.Append(":: ").AppendLine(domain);
+                    block.Append("::1 ").AppendLine(domain);
                     block.Append("0.0.0.0 www.").AppendLine(domain);
-                    block.Append(":: www.").AppendLine(domain);
+                    block.Append("::1 www.").AppendLine(domain);
                 }
                 block.Append(EndMarker);
                 clean = clean.Length == 0 ? block.ToString() : clean + Environment.NewLine + Environment.NewLine + block;
