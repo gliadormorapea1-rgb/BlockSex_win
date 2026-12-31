@@ -73,6 +73,20 @@ public sealed class PolicyEnforcer
             }
         }
 
+        if (root.TryGetProperty("vpn", out var vpn) && vpn.ValueKind == JsonValueKind.Object)
+        {
+            void AddProcesses(string flag, params string[] names)
+            {
+                if (vpn.TryGetProperty(flag, out var enabled) && enabled.ValueKind == JsonValueKind.True)
+                    foreach (var name in names) executables.Add(name);
+            }
+            AddProcesses("blockOpenVpn", "openvpn.exe", "openvpn-gui.exe");
+            AddProcesses("blockWireGuard", "wireguard.exe");
+            AddProcesses("blockWarp", "warp-svc.exe", "Cloudflare WARP.exe");
+            AddProcesses("blockTor", "tor.exe");
+            AddProcesses("blockShadowsocks", "Shadowsocks.exe", "shadowsocks-rust.exe", "v2ray.exe", "xray.exe", "sing-box.exe", "clash.exe", "mihomo.exe", "nekoray.exe", "v2rayN.exe", "Hiddify.exe");
+        }
+
         lock (_sync)
         {
             _blockedDomains = domains.Order(StringComparer.OrdinalIgnoreCase).ToArray();
