@@ -44,8 +44,10 @@ public sealed class PolicyEnforcer
     {
         var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hasVpnPolicy = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object;
+        var enforceDomains = hasVpnPolicy && vpnPolicy.TryGetProperty("enforceDnsSinkhole", out var dnsToggle) && dnsToggle.ValueKind == JsonValueKind.True;
 
-        if (root.TryGetProperty("sites", out var sites) && sites.ValueKind == JsonValueKind.Array)
+        if (enforceDomains && root.TryGetProperty("sites", out var sites) && sites.ValueKind == JsonValueKind.Array)
         {
             foreach (var site in sites.EnumerateArray())
             {
@@ -73,11 +75,11 @@ public sealed class PolicyEnforcer
             }
         }
 
-        if (root.TryGetProperty("vpn", out var vpn) && vpn.ValueKind == JsonValueKind.Object)
+        if (hasVpnPolicy)
         {
             void AddProcesses(string flag, params string[] names)
             {
-                if (vpn.TryGetProperty(flag, out var enabled) && enabled.ValueKind == JsonValueKind.True)
+                if (vpnPolicy.TryGetProperty(flag, out var enabled) && enabled.ValueKind == JsonValueKind.True)
                     foreach (var name in names) executables.Add(name);
             }
             AddProcesses("blockOpenVpn", "openvpn.exe", "openvpn-gui.exe");
