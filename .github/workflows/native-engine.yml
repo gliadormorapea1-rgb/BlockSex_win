@@ -25,5 +25,3 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Build protection service
         run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release
-      - name: Build uninstall authorization helper
-        run: dotnet build engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release
