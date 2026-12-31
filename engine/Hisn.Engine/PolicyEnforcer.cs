@@ -35,6 +35,9 @@ public sealed class PolicyEnforcer
     private JsonElement _schedules;
     private JsonElement _exceptions;
     private bool _enforceDomains;
+    private Dictionary<string, double> _appUsageSeconds = new(StringComparer.OrdinalIgnoreCase);
+    private string _usageDate = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+    private DateTime _lastUsageSampleUtc = DateTime.UtcNow;
 
     public string[] BlockedDomains { get { lock (_sync) return _blockedDomains.ToArray(); } }
 
@@ -193,6 +196,7 @@ public sealed class PolicyEnforcer
             var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
+            UpdateAppUsageCounters();
             foreach (var site in _enforceDomains && _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray().ToArray() : Array.Empty<JsonElement>())
             {
                 if (!GetBool(site, "enabled") || IsTemporarilyExcepted(site, "site")) continue;
@@ -208,7 +212,8 @@ public sealed class PolicyEnforcer
                 if (!GetBool(app, "enabled") || IsTemporarilyExcepted(app, "app")) continue;
                 var mode = GetString(app, "mode");
                 var limit = GetInt(app, "dailyLimitMinutes");
-                var used = GetInt(app, "usedTodayMinutes");
+                var used = Math.Max(GetInt(app, "usedTodayMinutes"),
+                    (int)(_appUsageSeconds.GetValueOrDefault(GetString(app, "id") ?? string.Empty) / 60));
                 if (mode != "always" && !(mode == "schedule" && scheduleActive) && !(mode == "budget" && limit > 0 && used >= limit)) continue;
                 var fullPath = GetString(app, "executablePath");
                 if (!string.IsNullOrWhiteSpace(fullPath))
@@ -364,7 +369,7 @@ public sealed class PolicyEnforcer
     {
         Directory.CreateDirectory(_directory);
         RestrictDirectory();
-        var json = JsonSerializer.SerializeToUtf8Bytes(new PolicySnapshot(_blockedDomains, _blockedExecutables));
+        var json = JsonSerializer.SerializeToUtf8Bytes(new PolicySnapshot(_blockedDomains, _blockedExecutables, _appUsageSeconds, _usageDate));
         var protectedBytes = ProtectedData.Protect(json, null, DataProtectionScope.LocalMachine);
         var temp = _file + ".new";
         File.WriteAllBytes(temp, protectedBytes);
@@ -383,12 +388,71 @@ public sealed class PolicyEnforcer
             CryptographicOperations.ZeroMemory(json);
             _blockedDomains = saved?.Domains ?? [];
             _blockedExecutables = saved?.Executables ?? [];
+            _appUsageSeconds = saved?.AppUsageSeconds ?? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            _usageDate = saved?.UsageDate ?? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
             _logger.LogError(ex, "Unable to load protected policy state; starting with no managed rules.");
             _blockedDomains = [];
             _blockedExecutables = [];
+            _appUsageSeconds = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            _usageDate = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+        }
+    }
+
+    private void UpdateAppUsageCounters()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+        if (!string.Equals(today, _usageDate, StringComparison.Ordinal))
+        {
+            _appUsageSeconds.Clear();
+            _usageDate = today;
+        }
+
+        var now = DateTime.UtcNow;
+        var elapsed = Math.Clamp((now - _lastUsageSampleUtc).TotalSeconds, 0, 30);
+        _lastUsageSampleUtc = now;
+        if (elapsed <= 0 || _appRules.ValueKind != JsonValueKind.Array) return;
+
+        foreach (var app in _appRules.EnumerateArray())
+        {
+            if (!GetBool(app, "enabled") || GetString(app, "mode") != "budget" ||
+                IsTemporarilyExcepted(app, "app")) continue;
+            var limit = GetInt(app, "dailyLimitMinutes");
+            var id = GetString(app, "id");
+            if (limit <= 0 || string.IsNullOrWhiteSpace(id) ||
+                _appUsageSeconds.GetValueOrDefault(id) >= limit * 60) continue;
+
+            var exe = GetString(app, "exeName");
+            if (string.IsNullOrWhiteSpace(exe)) exe = GetString(app, "processName");
+            var processName = Path.GetFileNameWithoutExtension(exe ?? string.Empty);
+            if (string.IsNullOrWhiteSpace(processName)) continue;
+
+            var running = false;
+            foreach (var process in Process.GetProcessesByName(processName))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        var actualPath = process.MainModule?.FileName;
+                        var configuredPath = GetString(app, "executablePath");
+                        if (actualPath is null) continue;
+                        if (!string.IsNullOrWhiteSpace(configuredPath) &&
+                            !string.Equals(Path.GetFullPath(actualPath), Path.GetFullPath(configuredPath), StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        running = true;
+                        break;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or ArgumentException)
+                    {
+                        _logger.LogDebug("Unable to meter process {Process}: {Reason}", processName, ex.Message);
+                    }
+                }
+            }
+
+            if (running) _appUsageSeconds[id] = _appUsageSeconds.GetValueOrDefault(id) + elapsed;
         }
     }
 
@@ -424,5 +488,5 @@ public sealed class PolicyEnforcer
         return Uri.CheckHostName(domain) == UriHostNameType.Dns ? domain : null;
     }
 
-    private sealed record PolicySnapshot(string[] Domains, string[] Executables);
+    private sealed record PolicySnapshot(string[] Domains, string[] Executables, Dictionary<string, double>? AppUsageSeconds = null, string? UsageDate = null);
 }
