@@ -7,7 +7,8 @@
   ${if} ${isUpdated}
     IfFileExists "$INSTDIR\${UNINSTALL_FILENAME}" 0 upgrade_uninstaller_missing
     CreateDirectory "$INSTDIR\resources"
-    File /oname=$PLUGINSDIR\HisnWindows-install-runtime.ps1 "${PROJECT_DIR}\installer\install-runtime.ps1"
+    SetOutPath "$PLUGINSDIR"
+    File /oname=HisnWindows-install-runtime.ps1 "${PROJECT_DIR}\installer\install-runtime.ps1"
     CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-install-runtime.ps1" "$INSTDIR\resources\install-runtime.ps1"
     IfErrors upgrade_runtime_copy_failed
     SetOutPath "$PLUGINSDIR\hisn-upgrade-engine"
@@ -16,7 +17,8 @@
     CopyFiles /SILENT "$PLUGINSDIR\hisn-upgrade-engine\*.*" "$INSTDIR\resources\engine\upgrade-helper"
     IfErrors upgrade_helper_copy_failed
     !ifexist "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
-      File /oname=$PLUGINSDIR\HisnWindows-Upgrade-Uninstaller.exe "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
+      SetOutPath "$PLUGINSDIR"
+      File /oname=HisnWindows-Upgrade-Uninstaller.exe "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
       CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-Upgrade-Uninstaller.exe" "$INSTDIR\${UNINSTALL_FILENAME}"
       IfErrors upgrade_uninstaller_copy_failed
     !else
