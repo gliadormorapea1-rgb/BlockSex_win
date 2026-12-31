@@ -66,7 +66,24 @@ ipcMain.handle("hisn-engine:refresh-session", async (_event, sessionToken) => {
 
 ipcMain.handle("hisn-engine:apply-policy", async (_event, policy, sessionToken) => {
   if (!policy || typeof policy !== "object" || typeof sessionToken !== "string") return { ok: false, error: "بيانات السياسة غير صالحة." };
-  try { return await callProtectionEngine({ command: "applyPolicy", sites: policy.sites, apps: policy.apps, vpn: policy.vpn, sessionToken }); }
+  if (!Array.isArray(policy.sites) || !Array.isArray(policy.apps) || !policy.vpn || typeof policy.vpn !== "object") {
+    return { ok: false, error: "مكونات سياسة الحماية غير مكتملة." };
+  }
+  const payload = {
+    command: "applyPolicy",
+    sites: policy.sites,
+    apps: policy.apps,
+    vpn: policy.vpn,
+    allowlistMode: Boolean(policy.allowlistMode),
+    allowlistDomains: Array.isArray(policy.allowlistDomains) ? policy.allowlistDomains : [],
+    tempExceptions: Array.isArray(policy.tempExceptions) ? policy.tempExceptions : [],
+    schedules: Array.isArray(policy.schedules) ? policy.schedules : [],
+    sessionToken
+  };
+  if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 1024 * 1024) {
+    return { ok: false, error: "حجم سياسة الحماية يتجاوز الحد المسموح." };
+  }
+  try { return await callProtectionEngine(payload); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
@@ -76,7 +93,7 @@ ipcMain.handle("hisn-engine:block-ip", async (_event, ip, password, sessionToken
   catch (error) { return { ok: false, error: error.message }; }
 });
 
-ipcMain.handle("hisn-engine:unblock-ip", async (_event, ip, password) => {
+ipcMain.handle("hisn-engine:unblock-ip", async (_event, ip, password, sessionToken) => {
   if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
   try { return await callProtectionEngine({ command: "unblockIp", ip, password, sessionToken }); }
   catch (error) { return { ok: false, error: error.message }; }
