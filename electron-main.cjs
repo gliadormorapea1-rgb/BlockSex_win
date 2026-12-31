@@ -58,6 +58,12 @@ ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
   catch (error) { return { ok: false, valid: false, error: error.message }; }
 });
 
+ipcMain.handle("hisn-engine:apply-policy", async (_event, policy, sessionToken) => {
+  if (!policy || typeof policy !== "object" || typeof sessionToken !== "string") return { ok: false, error: "بيانات السياسة غير صالحة." };
+  try { return await callProtectionEngine({ command: "applyPolicy", sites: policy.sites, apps: policy.apps, sessionToken }); }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+
 ipcMain.handle("hisn-engine:block-ip", async (_event, ip, password, sessionToken) => {
   if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
   try { return await callProtectionEngine({ command: "blockIp", ip, password, sessionToken }); }
