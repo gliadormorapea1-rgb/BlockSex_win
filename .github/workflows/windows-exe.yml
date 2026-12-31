@@ -62,11 +62,9 @@ jobs:
       - name: Stage the generated upgrade uninstaller
         shell: pwsh
         run: |
-          $uninstallers = @(Get-ChildItem "release" -Filter "*.__uninstaller.exe" -File)
-          if ($uninstallers.Count -ne 1) {
-            throw "Expected exactly one generated NSIS uninstaller, found $($uninstallers.Count)."
+          if (!(Test-Path "installer/upgrade-uninstaller.exe")) {
+            throw "NSIS did not stage the generated upgrade uninstaller."
           }
-          Copy-Item -LiteralPath $uninstallers[0].FullName -Destination "installer/upgrade-uninstaller.exe" -Force
           if ((Get-Item "installer/upgrade-uninstaller.exe").Length -lt 100KB) {
             throw "Generated upgrade uninstaller is unexpectedly small."
           }
