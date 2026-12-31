@@ -62,7 +62,7 @@ jobs:
       - name: Stage the generated upgrade uninstaller
         shell: pwsh
         run: |
-          $uninstallers = @(Get-ChildItem "dist" -Filter "__uninstaller-nsis-*.exe" -File)
+          $uninstallers = @(Get-ChildItem "release" -Filter "*.__uninstaller.exe" -File)
           if ($uninstallers.Count -ne 1) {
             throw "Expected exactly one generated NSIS uninstaller, found $($uninstallers.Count)."
           }
