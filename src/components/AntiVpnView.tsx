@@ -36,12 +36,12 @@ const VPN_TOGGLES: Array<{ key: BooleanVpnKey; title: string; desc: string }> = 
 ];
 
 const TAMPER_TOGGLES: Array<{ key: BooleanTamperKey; title: string; desc: string }> = [
-  { key: 'preventUninstall', title: 'منع إلغاء التثبيت مطلقًا', desc: 'يرفض أوامر --uninstall و --unlock ويقفل إزالة التطبيق من ويندوز' },
-  { key: 'serviceDaclLock', title: 'قفل صلاحيات الخدمة (Service DACL)', desc: 'يمنع إيقاف أو حذف خدمة الحارس حتى بصلاحيات المسؤول العادية' },
+  { key: 'preventUninstall', title: 'منع الإزالة من الحسابات العادية', desc: 'تقييد الإزالة للحسابات العادية مع إبقاء استرداد مسؤول الجهاز متاحًا' },
+  { key: 'serviceDaclLock', title: 'قفل صلاحيات الخدمة (Service DACL)', desc: 'تقييد إيقاف الخدمة وحذفها للحسابات غير الإدارية' },
   { key: 'mutualWatchdog', title: 'الحارس المزدوج (Mutual Watchdog)', desc: 'عمليتان تراقب كل منهما الأخرى لإعادة التشغيل الفوري عند القتل' },
   { key: 'hideFromControlPanel', title: 'حماية قائمة البرامج (NoRemove=1)', desc: 'إخفاء زر الإزالة والتعديل من لوحة التحكم وإعدادات Windows 10' },
-  { key: 'blockTaskMgrTamper', title: 'إيقاف أوامر التعطيل (taskkill / sc delete)', desc: 'يغلق تلقائيًا أي أمر يحاول حذف مهام أو ملفات حصن ويندوز' },
-  { key: 'immutableConfigs', title: 'قفل الملفات (icacls Deny + ReadOnly)', desc: 'منع تعديل أو حذف hosts والسياسة والسكريبتات' },
+  { key: 'blockTaskMgrTamper', title: 'إيقاف أوامر التعطيل (taskkill / sc delete)', desc: 'رصد محاولات العبث بالخدمة وتسجيلها؛ لا توجد حماية مطبقة بعد' },
+  { key: 'immutableConfigs', title: 'قفل الملفات (icacls Deny + ReadOnly)', desc: 'حماية ملفات السياسة بصلاحيات Windows بعد تثبيت المحرك' },
   { key: 'taskWatchdog', title: 'الحارس التبادلي (Task Scheduler Watchdog)', desc: 'إعادة تشغيل الخدمة والتحقق من Firewall كل دقيقة' },
   { key: 'preventHostsEdit', title: 'استعادة ملف hosts تلقائيًا', desc: 'فحص SHA256 وإعادة الملف فور رصد أي تعديل' },
   { key: 'preventClockTamper', title: 'مانع التلاعب بساعة النظام', desc: 'رصد القفزات الزمنية وتفعيل المزامنة التلقائية w32time' },
@@ -115,14 +115,14 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
           مضاد الـ VPN والحماية ضد التلاعب
         </h1>
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">
-          كل خيار هنا يُترجم مباشرةً إلى قواعد <span className="font-mono-ltr">Windows Defender Firewall</span> وسياسات <span className="font-mono-ltr">Registry</span> وخدمة <span className="font-mono-ltr">hisn-daemon.ps1</span> داخل المثبّت.
+          الإعدادات هنا تمثل السياسة المطلوبة. لن نعرضها كحماية مطبقة إلا بعد أن يؤكد محرك Windows نجاح التنفيذ.
         </p>
       </div>
 
       <section className="rounded-xl border border-[#E2E6EC] dark:border-[#223047] bg-white dark:bg-[#121B29] p-6">
         <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">حظر عناوين IP محددة</h2>
-        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">حظر الاتصالات الصادرة من الجهاز إلى العناوين المحددة عبر Windows Defender Firewall.</p>
-        <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للحظر</button></div>
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">قائمة عناوين IP المطلوبة للحظر. ما زال تطبيق هذه القائمة من الواجهة على الخدمة قيد الربط.</p>
+        <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للقائمة</button></div>
         <div className="mt-3 flex flex-wrap gap-2">{(policy.vpn.blockedIps || []).map((ip) => <span key={ip} dir="ltr" className="inline-flex items-center gap-2 rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-1.5 text-xs font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]">{ip}<button type="button" onClick={() => onUpdatePolicy((prev) => ({ ...prev, vpn: { ...prev.vpn, blockedIps: (prev.vpn.blockedIps || []).filter((x) => x !== ip) } }), { type: "policy_change", target: "vpn.blockedIps", detail: "إزالة عنوان IP من قائمة الحظر." })} className="text-red-600 dark:text-red-400 cursor-pointer">×</button></span>)}{(policy.vpn.blockedIps || []).length === 0 && <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">لا توجد عناوين IP محظورة حاليًا.</p>}</div>
       </section>
 
@@ -167,7 +167,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
                         : 'border-[#E2E6EC] dark:border-[#223047] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >
-                    {active ? 'مفعّل' : 'معطّل'}
+                    {active ? 'مطلوب' : 'غير مطلوب'}
                   </button>
                 </div>
               );
