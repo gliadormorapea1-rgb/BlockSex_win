@@ -5,7 +5,7 @@ const net = require("node:net");
 app.setAppUserModelId("com.hisnwindows.desktop");
 
 const PIPE_PATH = "\\\\.\\pipe\\HisnWindows.Control";
-const RETRYABLE_PIPE_ERRORS = new Set(["ENOENT", "ECONNREFUSED", "ECONNRESET", "EPIPE"]);
+const RETRYABLE_PIPE_ERRORS = new Set(["ENOENT", "ECONNREFUSED", "ECONNRESET", "EPIPE", "EBUSY", "EAGAIN"]);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
