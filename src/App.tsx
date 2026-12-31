@@ -75,6 +75,7 @@ export default function App() {
   });
   const [toast, setToast] = useState<string>('');
   const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; administratorPasswordConfigured?: boolean; error?: string }>({ ok: false, service: 'checking' });
+  const [engineEverConnected, setEngineEverConnected] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
   const [authConfigured, setAuthConfigured] = useState<boolean | null>(null);
@@ -92,7 +93,11 @@ export default function App() {
       }
       try {
         const status = await window.hisnEngine.getStatus();
-        if (active) { setEngineStatus(status); setAuthConfigured(Boolean(status.administratorPasswordConfigured)); }
+        if (active) {
+          setEngineStatus(status);
+          if (status.ok) setEngineEverConnected(true);
+          setAuthConfigured(Boolean(status.administratorPasswordConfigured));
+        }
       } catch (error) {
         if (active) setEngineStatus({ ok: false, service: 'unavailable', error: error instanceof Error ? error.message : 'تعذر الاتصال بالخدمة.' });
       }
@@ -220,7 +225,7 @@ export default function App() {
 
   const activeNavLabel = NAV_ITEMS.find((i) => i.id === tab)?.label || 'نظرة عامة';
 
-  const showAuthGate = Boolean(window.hisnEngine) && (!engineStatus.ok || (authConfigured !== null && !authenticated));
+  const showAuthGate = Boolean(window.hisnEngine) && (!engineEverConnected || (engineStatus.ok && authConfigured !== null && !authenticated));
 
   return (
     <>
@@ -228,7 +233,7 @@ export default function App() {
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B111B] p-5" dir="rtl">
         <form onSubmit={(event) => { event.preventDefault(); void submitAdministratorPassword(); }} className="w-full max-w-md rounded-2xl border border-[#223047] bg-[#121B29] p-7 text-[#F1F5F9] shadow-2xl">
           <div className="mb-6"><h1 className="text-xl font-bold">Hisn Windows</h1><p className="mt-1 text-xs text-[#94A3B8]">حماية إعدادات المشرف</p></div>
-          {!engineStatus.ok ? <div className="space-y-3"><p className="text-sm leading-7 text-[#CBD5E1]">خدمة الحماية غير متصلة. لن نفتح البرنامج قبل اتصال المحرك.</p><p className="text-xs text-amber-300">{engineStatus.error || 'جارٍ الاتصال بالخدمة...'}</p><button type="button" onClick={() => void window.hisnEngine?.getStatus().then((s) => { setEngineStatus(s); setAuthConfigured(Boolean(s.administratorPasswordConfigured)); })} className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white">إعادة المحاولة</button></div> : authConfigured === null ? <p className="text-sm text-[#CBD5E1]">جارٍ تجهيز التحقق...</p> : <>
+          {!engineStatus.ok ? <div className="space-y-3"><p className="text-sm leading-7 text-[#CBD5E1]">خدمة الحماية غير متصلة. لن نفتح البرنامج قبل اتصال المحرك.</p><p className="text-xs text-amber-300">{engineStatus.error || 'جارٍ الاتصال بالخدمة...'}</p><button type="button" onClick={() => void window.hisnEngine?.getStatus().then((s) => { setEngineStatus(s); if (s.ok) setEngineEverConnected(true); setAuthConfigured(Boolean(s.administratorPasswordConfigured)); })} className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white">إعادة المحاولة</button></div> : authConfigured === null ? <p className="text-sm text-[#CBD5E1]">جارٍ تجهيز التحقق...</p> : <>
             <h2 className="mb-2 text-base font-semibold">{authConfigured ? 'أدخل كلمة مرور المشرف' : 'إنشاء كلمة مرور المشرف'}</h2>
             <p className="mb-5 text-xs leading-6 text-[#94A3B8]">{authConfigured ? 'يتم التحقق داخل خدمة Windows. لا تُحفظ كلمة المرور في المتصفح.' : 'اختر كلمة مرور لا تقل عن 10 أحرف. سيتم حفظ مُتحقق مشفر داخل Windows DPAPI.'}</p>
             <label className="mb-2 block text-xs text-[#CBD5E1]">كلمة المرور</label>
@@ -238,6 +243,11 @@ export default function App() {
             <button disabled={authBusy} type="submit" className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{authBusy ? 'جارٍ التحقق...' : authConfigured ? 'فتح البرنامج' : 'حفظ كلمة المرور وفتح البرنامج'}</button>
           </>}
         </form>
+      </div>
+    )}
+    {window.hisnEngine && engineEverConnected && !engineStatus.ok && (
+      <div role="status" className="fixed inset-x-0 top-0 z-[110] border-b border-amber-500/30 bg-amber-950/95 px-4 py-2 text-center text-xs text-amber-100 shadow-lg">
+        اتصال محرك الحماية متقطع — ستُعاد المحاولة تلقائيًا عند تنفيذ الطلب التالي. {engineStatus.error || ''}
       </div>
     )}
     <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-[256px_1fr] bg-[#F6F7F9] dark:bg-[#0B111B] text-[#0F172A] dark:text-[#F1F5F9]">
