@@ -86,7 +86,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 4096, leaveOpen: true) { AutoFlush = true };
 
         var line = await reader.ReadLineAsync(ct);
-        if (string.IsNullOrWhiteSpace(line) || line.Length > 16_384)
+        if (string.IsNullOrWhiteSpace(line) || line.Length > 1_048_576)
         {
             await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "Invalid request." }));
             return;
