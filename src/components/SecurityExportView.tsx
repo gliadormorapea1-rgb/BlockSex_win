@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Copy, Download, Package, RotateCcw, Upload } from 'lucide-react';
 import type { HisnPolicy } from '../types/policy';
-import { createAdminAuth, downloadTextFile } from '../utils/crypto';
+import { createAdminAuth, downloadTextFile, verifyAdminPassword } from '../utils/crypto';
 import {
   generateBatchLauncher,
   generateInstallerScript,
@@ -59,7 +59,17 @@ export function SecurityExportView({
   const previewContent =
     previewTab === 'ps1' ? scriptText : rustFiles[previewTab] || '';
 
+  const confirmCurrentPassword = async (action: string): Promise<boolean> => {
+    if (!policy.adminAuth.hasPassword) return true;
+    const entered = window.prompt(`أدخل كلمة مرور المشرف الحالية للسماح بـ ${action}:`);
+    if (entered === null) return false;
+    const valid = await verifyAdminPassword(entered, policy.adminAuth);
+    if (!valid) onNotify('كلمة المرور الحالية غير صحيحة. تم رفض العملية.');
+    return valid;
+  };
+
   const handleSetPassword = async () => {
+    if (!(await confirmCurrentPassword('تغيير كلمة المرور'))) return;
     if (pw1.length < 8) {
       onNotify('كلمة مرور المشرف يجب أن تكون 8 أحرف على الأقل.');
       return;
@@ -94,7 +104,8 @@ export function SecurityExportView({
     }
   };
 
-  const handleClearPassword = () => {
+  const handleClearPassword = async () => {
+    if (!(await confirmCurrentPassword('إزالة كلمة المرور'))) return;
     onUpdatePolicy(
       (prev) => ({
         ...prev,
@@ -165,6 +176,7 @@ export function SecurityExportView({
   const handleImportPolicy = async (file: File | undefined) => {
     if (!file) return;
     try {
+      if (!(await confirmCurrentPassword('استيراد سياسة جديدة'))) return;
       const text = await file.text();
       const parsed = JSON.parse(text) as Partial<HisnPolicy>;
       if (!Array.isArray(parsed.sites) || !Array.isArray(parsed.apps)) {
@@ -377,7 +389,9 @@ export function SecurityExportView({
           />
           <button
             type="button"
-            onClick={onResetPolicy}
+            onClick={async () => {
+              if (await confirmCurrentPassword('استعادة السياسة الأصلية')) onResetPolicy();
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-1.5 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap cursor-pointer ms-auto"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
