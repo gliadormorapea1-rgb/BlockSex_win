@@ -84,6 +84,7 @@ export default function App() {
   });
   const [toast, setToast] = useState<string>('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; error?: string }>({ ok: false, service: 'checking' });
 
   useEffect(() => {
     const onBeforeInstall = (event: Event) => {
@@ -112,6 +113,25 @@ export default function App() {
     setInstallPrompt(null);
     if (choice.outcome === 'accepted') setToast('تم قبول تثبيت التطبيق.');
   }, [installPrompt]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshEngineStatus = async () => {
+      if (!window.hisnEngine) {
+        if (active) setEngineStatus({ ok: false, service: 'desktop-only' });
+        return;
+      }
+      try {
+        const status = await window.hisnEngine.getStatus();
+        if (active) setEngineStatus(status);
+      } catch (error) {
+        if (active) setEngineStatus({ ok: false, service: 'unavailable', error: error instanceof Error ? error.message : 'تعذر الاتصال بالخدمة.' });
+      }
+    };
+    void refreshEngineStatus();
+    const timer = window.setInterval(refreshEngineStatus, 10000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -276,6 +296,14 @@ export default function App() {
             </strong>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+          <span
+            role="status"
+            title={engineStatus.ok ? `محرك الحماية يعمل — الإصدار ${engineStatus.engineVersion || 'غير معروف'}` : (engineStatus.error || 'محرك الحماية غير متصل')}
+            className={`hidden md:inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${engineStatus.ok ? 'border-emerald-300 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300' : 'border-amber-300 text-amber-700 dark:border-amber-900 dark:text-amber-300'}`}
+          >
+            <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
+          </span>
           <button
             type="button"
             onClick={handleInstallApp}
