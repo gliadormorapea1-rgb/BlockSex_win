@@ -18,6 +18,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly VpnFirewallManager _vpnFirewall = new(vpnLogger);
     private readonly FamilyDnsManager _familyDns = new(familyDnsLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
+    private readonly SemaphoreSlim _requestGate = new SemaphoreSlim(1, 1);
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
     private bool _blockVpnExtensions;
@@ -86,8 +87,11 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     {
         using (pipe)
         {
+            var requestGateEntered = false;
             try
             {
+                await _requestGate.WaitAsync(ct);
+                requestGateEntered = true;
                 await HandleClientAsync(pipe, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -100,6 +104,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             }
             finally
             {
+                if (requestGateEntered) _requestGate.Release();
                 clientSlots.Release();
             }
         }
