@@ -26,6 +26,7 @@ export function RulesView({ policy, onUpdatePolicy, onNotify }: RulesViewProps) 
   const [appName, setAppName] = useState('');
   const [procName, setProcName] = useState('');
   const [exeName, setExeName] = useState('');
+  const [appPath, setAppPath] = useState('');
   const [appMode, setAppMode] = useState<RuleMode>('always');
   const [appLimit, setAppLimit] = useState(30);
   const [appMask, setAppMask] = useState(true);
@@ -143,11 +144,17 @@ export function RulesView({ policy, onUpdatePolicy, onNotify }: RulesViewProps) 
     }
     const exeClean = (exeName.trim() || `${proc}.exe`).replace(/[^a-zA-Z0-9._-]/g, '');
     const exeFinal = exeClean.toLowerCase().endsWith('.exe') ? exeClean : `${exeClean}.exe`;
+    const fullPath = appPath.trim();
+    if (fullPath && (!/^[a-zA-Z]:[\\/]/.test(fullPath) || !fullPath.toLowerCase().endsWith('.exe'))) {
+      onNotify('مسار الملف يجب أن يكون مسار Windows كاملًا وينتهي بـ .exe.');
+      return;
+    }
     const rule: AppRule = {
       id: `app-${Date.now()}`,
       name: appName.trim() || proc,
       processName: proc,
       exeName: exeFinal,
+      executablePath: fullPath || undefined,
       packageType: 'win32',
       category: 'custom',
       enabled: true,
@@ -163,6 +170,7 @@ export function RulesView({ policy, onUpdatePolicy, onNotify }: RulesViewProps) 
     setAppName('');
     setProcName('');
     setExeName('');
+    setAppPath('');
     onNotify(`تمت إضافة التطبيق ${rule.name}.`);
   };
 
@@ -533,6 +541,14 @@ export function RulesView({ policy, onUpdatePolicy, onNotify }: RulesViewProps) 
               onChange={(e) => setExeName(e.target.value)}
               placeholder="steam.exe (اختياري)"
               className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]"
+            />
+            <input
+              type="text"
+              dir="ltr"
+              value={appPath}
+              onChange={(e) => setAppPath(e.target.value)}
+              placeholder="C:\\Program Files\\App\\app.exe (مسار اختياري)"
+              className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9] md:col-span-2"
             />
           </div>
           <div className="flex flex-wrap items-center gap-3 mb-5 pb-4 border-b border-[#E2E6EC] dark:border-[#223047]">
