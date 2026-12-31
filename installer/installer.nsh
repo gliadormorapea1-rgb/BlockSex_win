@@ -36,7 +36,6 @@
     upgrade_helper_missing:
       MessageBox MB_ICONSTOP "ملف أداة التحقق من كلمة المرور غير موجود بعد التجهيز. أُوقف التحديث بأمان."
       Abort
-      Abort
     upgrade_uninstaller_copy_failed:
       MessageBox MB_ICONSTOP "تعذر تجهيز برنامج الإزالة المصحح. لم يتم تغيير النسخة المثبتة."
       Abort
