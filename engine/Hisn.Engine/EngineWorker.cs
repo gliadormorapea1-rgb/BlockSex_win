@@ -22,6 +22,13 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly string _settingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "HisnWindows", "Policy", "engine-settings.bin");
+    private readonly string _monitorLogPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "HisnWindows", "Logs", "protection-monitor.jsonl");
+    private readonly object _monitorSync = new();
+    private DateTimeOffset? _lastMonitorCheckUtc;
+    private string _monitorState = "starting";
+    private string _monitorDetails = "Protection monitor is starting.";
     private JsonElement _vpnPolicy;
     private bool _hasPersistedSettings;
     private bool _allowlistMode;
@@ -54,6 +61,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         }
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
         var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
+        var watchdogTask = RunProtectionWatchdogAsync(stoppingToken);
         var activeClients = new ConcurrentDictionary<int, Task>();
         using var clientSlots = new SemaphoreSlim(8, 8);
         var nextClientId = 0;
@@ -98,7 +106,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         }
 
         await Task.WhenAll(activeClients.Values);
-        await Task.WhenAll(policyTask, enforcementTask);
+        await Task.WhenAll(policyTask, enforcementTask, watchdogTask);
     }
 
     private async Task HandleClientSafelyAsync(
@@ -128,6 +136,141 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 if (requestGateEntered) _requestGate.Release();
                 clientSlots.Release();
             }
+        }
+    }
+
+
+    private async Task RunProtectionWatchdogAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await _requestGate.WaitAsync(ct);
+                try
+                {
+                    if (!_hasPersistedSettings)
+                    {
+                        RecordMonitorResult("not_configured", "No saved protection policy; waiting for the first policy setup.", new
+                        {
+                            service = "running",
+                            policy = "not_configured"
+                        });
+                        continue;
+                    }
+
+                    var checks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["service"] = "running",
+                        ["hosts_and_process_rules"] = "enforced_by_5_second_worker"
+                    };
+
+                    try
+                    {
+                        _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains,
+                            _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
+                        checks["browser_policies"] = "reapplied";
+                    }
+                    catch (Exception ex)
+                    {
+                        checks["browser_policies"] = "failed";
+                        logger.LogError(ex, "Protection watchdog could not reapply browser policies.");
+                    }
+
+                    if (_vpnPolicy.ValueKind == JsonValueKind.Object)
+                    {
+                        try
+                        {
+                            var vpnResult = await _vpnFirewall.ApplyAsync(_vpnPolicy, ct);
+                            var vpnOk = JsonSerializer.SerializeToElement(vpnResult).TryGetProperty("ok", out var ok) &&
+                                ok.ValueKind == JsonValueKind.True;
+                            checks["vpn_firewall"] = vpnOk ? "reapplied" : "failed";
+                        }
+                        catch (Exception ex)
+                        {
+                            checks["vpn_firewall"] = "failed";
+                            logger.LogError(ex, "Protection watchdog could not reapply VPN firewall policy.");
+                        }
+                    }
+                    else checks["vpn_firewall"] = "not_configured";
+
+                    try
+                    {
+                        var dnsResult = await _familyDns.ApplyAsync(_familyDnsEnabled, ct);
+                        var dnsOk = JsonSerializer.SerializeToElement(dnsResult).TryGetProperty("ok", out var ok) &&
+                            ok.ValueKind == JsonValueKind.True;
+                        checks["family_dns"] = !_familyDnsEnabled && dnsOk ? "not_enabled" : dnsOk ? "reapplied" : "failed";
+                    }
+                    catch (Exception ex)
+                    {
+                        checks["family_dns"] = "failed";
+                        logger.LogError(ex, "Protection watchdog could not reapply Family DNS policy.");
+                    }
+
+                    var failed = checks.Values.Any(value => value == "failed");
+                    RecordMonitorResult(failed ? "degraded" : "healthy",
+                        failed ? "One or more protection components could not be reapplied." : "Scheduled protection check completed.",
+                        checks);
+                }
+                finally
+                {
+                    _requestGate.Release();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal service shutdown.
+        }
+    }
+
+    private void RecordMonitorResult(string state, string details, object checks)
+    {
+        var timestamp = DateTimeOffset.UtcNow;
+        lock (_monitorSync)
+        {
+            _lastMonitorCheckUtc = timestamp;
+            _monitorState = state;
+            _monitorDetails = details;
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(_monitorLogPath)!;
+            Directory.CreateDirectory(directory);
+            if (File.Exists(_monitorLogPath) && new FileInfo(_monitorLogPath).Length > 2 * 1024 * 1024)
+            {
+                var previous = _monitorLogPath + ".1";
+                File.Copy(_monitorLogPath, previous, overwrite: true);
+                File.WriteAllText(_monitorLogPath, string.Empty);
+            }
+            var entry = JsonSerializer.Serialize(new { timestamp, state, details, checks });
+            File.AppendAllText(_monitorLogPath, entry + Environment.NewLine, new UTF8Encoding(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(ex, "Unable to persist protection monitor log.");
+        }
+
+        if (state == "degraded")
+            logger.LogWarning("Protection watchdog reported degraded protection: {Details}", details);
+        else
+            logger.LogInformation("Protection watchdog state: {State}. {Details}", state, details);
+    }
+
+    private object GetMonitorSnapshot()
+    {
+        lock (_monitorSync)
+        {
+            return new
+            {
+                intervalSeconds = 30,
+                lastCheckUtc = _lastMonitorCheckUtc,
+                state = _monitorState,
+                details = _monitorDetails,
+                logPath = _monitorLogPath
+            };
         }
     }
 
@@ -190,6 +333,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 youtubeRestrictedMode = "strict",
                 administratorPasswordConfigured = _passwordVault.IsConfigured,
                 managedBrowsers = new[] { "Google Chrome", "Microsoft Edge" },
+                monitor = GetMonitorSnapshot(),
                 engineVersion = typeof(EngineWorker).Assembly.GetName().Version?.ToString()
             }));
             return;
