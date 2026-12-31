@@ -16,7 +16,6 @@ $script:HostsPath = "$env:SystemRoot\\System32\\drivers\\etc\\hosts"
 $script:FwGroup = "HisnWindowsGuard"
 
 $script:ProtectedFiles = @(
-  $script:HostsPath,
   $script:PolicyPath,
   $script:HostsBackupPath,
   (Join-Path $script:HisnRoot "hisn-daemon.ps1"),
