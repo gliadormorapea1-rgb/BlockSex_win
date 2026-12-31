@@ -12,8 +12,9 @@ namespace Hisn.Engine;
 /// and process controls. Scheduled/budget rules are intentionally not treated
 /// as always-on rules.
 /// </summary>
-public sealed class PolicyEnforcer(ILogger<PolicyEnforcer> logger)
+public sealed class PolicyEnforcer
 {
+    private readonly ILogger<PolicyEnforcer> _logger;
     private const string BeginMarker = "# BEGIN HISN WINDOWS MANAGED BLOCK";
     private const string EndMarker = "# END HISN WINDOWS MANAGED BLOCK";
     private static readonly HashSet<string> ProtectedProcesses = new(StringComparer.OrdinalIgnoreCase)
@@ -29,8 +30,9 @@ public sealed class PolicyEnforcer(ILogger<PolicyEnforcer> logger)
     private string[] _blockedDomains = [];
     private string[] _blockedExecutables = [];
 
-    public PolicyEnforcer()
+    public PolicyEnforcer(ILogger<PolicyEnforcer> logger)
     {
+        _logger = logger;
         _file = Path.Combine(_directory, "policy.bin");
         LoadSavedPolicy();
         ApplyHostsFile();
@@ -130,11 +132,11 @@ public sealed class PolicyEnforcer(ILogger<PolicyEnforcer> logger)
                         if (actualPath is null || !string.Equals(Path.GetFileName(actualPath), exe, StringComparison.OrdinalIgnoreCase))
                             continue;
                         process.Kill(entireProcessTree: true);
-                        logger.LogWarning("Blocked process {Executable} with PID {ProcessId}.", exe, process.Id);
+                        _logger.LogWarning("Blocked process {Executable} with PID {ProcessId}.", exe, process.Id);
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
                     {
-                        logger.LogDebug("Could not terminate blocked process {Executable}: {Reason}", exe, ex.Message);
+                        _logger.LogDebug("Could not terminate blocked process {Executable}: {Reason}", exe, ex.Message);
                     }
                 }
             }
@@ -179,7 +181,7 @@ public sealed class PolicyEnforcer(ILogger<PolicyEnforcer> logger)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            logger.LogError(ex, "Unable to apply managed Windows hosts policy.");
+            _logger.LogError(ex, "Unable to apply managed Windows hosts policy.");
         }
     }
 
