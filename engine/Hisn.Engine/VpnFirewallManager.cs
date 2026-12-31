@@ -33,6 +33,9 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
                     Add("Custom TCP " + port, "TCP", port.ToString());
         }
 
+        // Replace only our own named rules; do not touch other firewall policy.
+        await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", "group=HisnWindows VPN Guard"], ct);
+
         if (vpn.TryGetProperty("blockedIps", out var ips) && ips.ValueKind == JsonValueKind.Array)
         {
             foreach (var item in ips.EnumerateArray())
@@ -42,9 +45,6 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
                     await AddIpRuleAsync(address.ToString(), ct);
             }
         }
-
-        // Replace only our own named rules; do not touch other firewall policy.
-        await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", "group=HisnWindows VPN Guard"], ct);
 
         var applied = new List<string>();
         foreach (var rule in rules)
