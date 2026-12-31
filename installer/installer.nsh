@@ -1,5 +1,12 @@
 !include "FileFunc.nsh"
 
+; electron-builder generates the new uninstaller immediately before compiling
+; the installer. Preserve a copy so customInit can replace the legacy on-disk
+; uninstaller before electron-builder invokes it for an in-place upgrade.
+!if /FileExists "${UNINSTALLER_OUT_FILE}"
+  !system 'copy /Y "${UNINSTALLER_OUT_FILE}" "${PROJECT_DIR}\\installer\\upgrade-uninstaller.exe" >nul'
+!endif
+
 !macro customInit
   ; During an upgrade, replace the installed uninstaller with the current
   ; build's uninstaller. The replacement understands --updated and performs
