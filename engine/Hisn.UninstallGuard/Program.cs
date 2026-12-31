@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
@@ -12,12 +13,30 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         try
         {
-            var status = SendCommand(new { command = "status" });
+            var credentialConfigured = HasConfiguredCredential();
+            JsonElement status;
+            try
+            {
+                status = SendStatusWithServiceRecovery();
+            }
+            catch (Exception) when (!credentialConfigured)
+            {
+                MessageBox.Show("لم يتم إنشاء كلمة مرور لحصن على هذا الجهاز. ستتم متابعة الإزالة باستخدام صلاحيات مسؤول Windows.",
+                    "حصن ويندوز", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
+            }
+
             if (status.ValueKind != JsonValueKind.Object ||
                 !status.TryGetProperty("administratorPasswordConfigured", out var configured) ||
                 !configured.GetBoolean())
             {
-                MessageBox.Show("لم يتم إعداد كلمة مرور المشرف بعد. ستتطلب الإزالة صلاحيات مسؤول Windows فقط.",
+                if (credentialConfigured)
+                {
+                    MessageBox.Show("ملف كلمة المرور موجود لكن خدمة الحماية لا تؤكد حالته. لم تتم الإزالة حفاظًا على الحماية.",
+                        "حصن ويندوز", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return 4;
+                }
+                MessageBox.Show("لم يتم إعداد كلمة مرور المشرف. ستتطلب الإزالة صلاحيات مسؤول Windows فقط.",
                     "حصن ويندوز", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
@@ -39,6 +58,52 @@ internal static class Program
             MessageBox.Show("تعذر التحقق من كلمة المرور عبر خدمة الحماية. لم تتم الإزالة.\n" + ex.Message,
                 "حصن ويندوز", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 4;
+        }
+    }
+
+    private static bool HasConfiguredCredential()
+    {
+        var credentialPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "HisnWindows", "Security", "credential.bin");
+        return File.Exists(credentialPath);
+    }
+
+    private static JsonElement SendStatusWithServiceRecovery()
+    {
+        try
+        {
+            return SendCommand(new { command = "status" });
+        }
+        catch (IOException)
+        {
+            // The uninstaller is elevated. If the service is installed but stopped,
+            // start it and retry before deciding whether password verification is possible.
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "sc.exe"),
+                Arguments = "start HisnWindowsEngine",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+            process?.WaitForExit(5000);
+
+            Exception? lastError = null;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                try
+                {
+                    return SendCommand(new { command = "status" });
+                }
+                catch (Exception ex) when (ex is IOException or TimeoutException)
+                {
+                    lastError = ex;
+                    Thread.Sleep(1000);
+                }
+            }
+
+            throw new IOException("تعذر تشغيل خدمة حصن أو الاتصال بها للتحقق من حالة كلمة المرور.", lastError);
         }
     }
 
