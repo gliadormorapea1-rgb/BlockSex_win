@@ -98,3 +98,11 @@ Function .onGUIEnd
   Pop $0
 hisn_gui_end:
 FunctionEnd
+
+!macro customUnInit
+  ; Restore service availability if an uninstall attempt is cancelled.
+  IfFileExists "$INSTDIR\resources\engine\Hisn.Engine.exe" 0 hisn_uninit_end
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" start HisnWindowsEngine'
+  Pop $0
+hisn_uninit_end:
+!macroend
