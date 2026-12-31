@@ -1,0 +1,41 @@
+name: Windows desktop checks
+
+on:
+  push:
+    branches: [rebuild/native-windows-engine]
+    paths:
+      - "src/**"
+      - "electron-main.cjs"
+      - "electron-preload.cjs"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.json"
+      - ".github/workflows/desktop-check.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "electron-main.cjs"
+      - "electron-preload.cjs"
+      - "package.json"
+      - "bun.lock"
+      - "tsconfig.json"
+      - ".github/workflows/desktop-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: TypeScript check
+        run: bun run lint
+      - name: Build desktop UI
+        run: bun run build
