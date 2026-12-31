@@ -28,7 +28,7 @@ const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: typeof LayoutDashboard
   { id: 'antivpn', label: 'مضاد الـ VPN والحماية', icon: ShieldAlert },
   { id: 'productivity', label: 'الإنتاجية الذكية', icon: Timer },
   { id: 'logs', label: 'سجلات النشاط', icon: FileText },
-  { id: 'security', label: 'المشرف وتوليد المثبّت', icon: Wrench },
+  { id: 'security', label: 'أمان المشرف', icon: Wrench },
 ];
 
 function loadSavedPolicy(): HisnPolicy {
@@ -156,24 +156,6 @@ export default function App() {
     },
     []
   );
-
-  const handleResetPolicy = useCallback(() => {
-    const fresh: HisnPolicy = { ...DEFAULT_POLICY, updatedAt: new Date().toISOString() };
-    setPolicy(fresh);
-    setLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        type: 'policy_change',
-        target: 'reset',
-        detail: 'استعادة السياسة الافتراضية لنظام Windows 10.',
-        layer: 'Policy Builder',
-        severity: 'warn',
-      },
-      ...prev,
-    ]);
-    notify('تمت استعادة السياسة الافتراضية لنظام Windows 10.');
-  }, [notify]);
 
   const activeNavLabel = NAV_ITEMS.find((i) => i.id === tab)?.label || 'نظرة عامة';
 
@@ -317,24 +299,8 @@ export default function App() {
           {tab === 'security' && (
             <SecurityExportView
               policy={policy}
-              onUpdatePolicy={updatePolicy}
-              onReplacePolicy={(next) => {
-                setPolicy(next);
-                setLogs((prev) => [
-                  {
-                    id: `log-${Date.now()}`,
-                    timestamp: new Date().toISOString(),
-                    type: 'policy_change',
-                    target: 'import policy.json',
-                    detail: 'استيراد ملف سياسة خارجي.',
-                    layer: 'Policy Builder',
-                    severity: 'info',
-                  },
-                  ...prev,
-                ]);
-              }}
-              onResetPolicy={handleResetPolicy}
-              onNotify={notify}
+              engineConnected={engineStatus.ok}
+              engineVersion={engineStatus.engineVersion}
             />
           )}
         </main>
