@@ -17,6 +17,9 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly PolicyEnforcer _policyEnforcer = new(policyLogger);
     private readonly VpnFirewallManager _vpnFirewall = new(vpnLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
+    private bool _allowlistMode;
+    private string[] _allowlistDomains = [];
+    private bool _blockVpnExtensions;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -56,7 +59,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
-                _browserPolicies.EnforceStrictYouTubeMode();
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -169,13 +172,13 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 var vpnResult = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object
                     ? await _vpnFirewall.ApplyAsync(vpnPolicy, ct)
                     : null;
-                var allowlistMode = root.TryGetProperty("allowlistMode", out var allowMode) && allowMode.ValueKind == JsonValueKind.True;
-                var allowlistDomains = root.TryGetProperty("allowlistDomains", out var allowDomains) && allowDomains.ValueKind == JsonValueKind.Array
+                _allowlistMode = root.TryGetProperty("allowlistMode", out var allowMode) && allowMode.ValueKind == JsonValueKind.True;
+                _allowlistDomains = root.TryGetProperty("allowlistDomains", out var allowDomains) && allowDomains.ValueKind == JsonValueKind.Array
                     ? allowDomains.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToArray()
                     : Array.Empty<string>();
-                var blockVpnExtensions = vpnPolicy.ValueKind == JsonValueKind.Object &&
+                _blockVpnExtensions = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockProxyExtensions", out var extensionToggle) && extensionToggle.ValueKind == JsonValueKind.True;
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, allowlistMode, allowlistDomains, blockVpnExtensions);
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
             }
             else
