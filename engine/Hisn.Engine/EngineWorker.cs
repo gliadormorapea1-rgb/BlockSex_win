@@ -24,7 +24,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
 
         // Apply at startup and reassert periodically so ordinary users cannot
         // silently relax managed Chrome/Edge YouTube restrictions.
-        _browserPolicies.EnforceStrictYouTubeMode();
+        _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
         var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
 
@@ -153,6 +153,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             if (string.Equals(command, "applyPolicy", StringComparison.Ordinal))
             {
                 var siteAndAppResult = _policyEnforcer.Apply(root);
+                _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
                 var vpnResult = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object
                     ? await _vpnFirewall.ApplyAsync(vpnPolicy, ct)
                     : null;
