@@ -28,7 +28,7 @@ function sendPipeRequest(payload) {
     socket.setTimeout(10000);
     socket.once("connect", () => {
       connected = true;
-      socket.write(JSON.stringify(payload) + "\\n", (error) => {
+      socket.write(JSON.stringify(payload) + "\n", (error) => {
         if (error) finish(error);
       });
     });
@@ -37,7 +37,7 @@ function sendPipeRequest(payload) {
       if (Buffer.byteLength(response, "utf8") > 16384) {
         return finish(new Error("استجابة محرك الحماية أكبر من الحد المسموح."));
       }
-      const newline = response.indexOf("\\n");
+      const newline = response.indexOf("\n");
       if (newline >= 0) {
         try {
           finish(null, JSON.parse(response.slice(0, newline)));
