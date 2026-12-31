@@ -12,6 +12,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
     private bool _blockVpnExtensions;
     private bool _familyDnsEnabled;
     private bool _blockBrowserProxy;
+    private bool _blockDoh;
     private static readonly string[] ChromeVpnExtensionIds =
     [
         "jplgfhpmjnbigmhklmmbgecoobifkmpa",
@@ -41,7 +42,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         SetPolicy(domains, false, [], false);
 
     public void SetPolicy(IEnumerable<string> blockedDomains, bool allowlistMode,
-        IEnumerable<string> allowlistDomains, bool blockVpnExtensions, bool familyDnsEnabled = false, bool blockBrowserProxy = false)
+        IEnumerable<string> allowlistDomains, bool blockVpnExtensions, bool familyDnsEnabled = false, bool blockBrowserProxy = false, bool blockDoh = true)
     {
         _blockedDomains = blockedDomains.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _allowlistMode = allowlistMode;
@@ -50,6 +51,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         _blockVpnExtensions = blockVpnExtensions;
         _familyDnsEnabled = familyDnsEnabled;
         _blockBrowserProxy = blockBrowserProxy;
+        _blockDoh = blockDoh;
         EnforceStrictYouTubeMode();
     }
 
@@ -72,10 +74,15 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                     key.SetValue("DnsOverHttpsMode", "secure", RegistryValueKind.String);
                     key.SetValue("DnsOverHttpsTemplates", "https://family.cloudflare-dns.com/dns-query", RegistryValueKind.String);
                 }
-                else
+                else if (_blockDoh)
                 {
                     key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
                     key.DeleteValue("DnsOverHttpsTemplates", false);
+                }
+                else
+                {
+                    RestoreValue(key, "DnsOverHttpsMode");
+                    RestoreValue(key, "DnsOverHttpsTemplates");
                 }
                 ApplyChromiumUrlPolicies(key);
                 ApplyChromiumExtensionPolicy(key);
@@ -97,6 +104,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         _blockVpnExtensions = false;
         _familyDnsEnabled = false;
         _blockBrowserProxy = false;
+        _blockDoh = true;
         foreach (var browser in ChromiumBrowsers)
         {
             try
@@ -104,7 +112,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 using var key = Registry.LocalMachine.OpenSubKey(browser.RegistryPath, writable: true);
                 if (key is null) continue;
                 foreach (var name in new[] { "ForceYouTubeRestrict", "ForceGoogleSafeSearch", "DnsOverHttpsMode",
-                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates" })
+                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates", "ProxyMode" })
                     RestoreValue(key, name);
             }
             catch (Exception ex) { logger.LogError(ex, "Failed to restore original browser policy for {Browser}.", browser.Name); }
@@ -116,6 +124,8 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
             if (firefox is not null)
             {
                 RestoreValue(firefox, "ExtensionSettings");
+                RestoreValue(firefox, "DNSOverHTTPS");
+                RestoreValue(firefox, "Proxy");
                 using var filter = firefox.OpenSubKey("WebsiteFilter", writable: true);
                 if (filter is not null)
                 {
@@ -170,8 +180,10 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 RestoreValue(key, "Proxy");
             if (_familyDnsEnabled)
                 key.SetValue("DNSOverHTTPS", JsonSerializer.Serialize(new { Enabled = true, ProviderURL = "https://family.cloudflare-dns.com/dns-query", Locked = true }), RegistryValueKind.String);
-            else
+            else if (_blockDoh)
                 key.SetValue("DNSOverHTTPS", JsonSerializer.Serialize(new { Enabled = false, Locked = true }), RegistryValueKind.String);
+            else
+                RestoreValue(key, "DNSOverHTTPS");
             var settings = new Dictionary<string, object>();
             if (_blockVpnExtensions)
                 foreach (var id in FirefoxVpnExtensionIds)
