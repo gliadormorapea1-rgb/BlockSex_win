@@ -44,6 +44,8 @@ jobs:
         run: |
           dotnet restore engine/Hisn.Engine/Hisn.Engine.csproj
           dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/publish
+          dotnet restore engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj
+          dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/uninstall-publish
       - name: Install desktop dependencies
         run: bun install
       - name: TypeScript check
