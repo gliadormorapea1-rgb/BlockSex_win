@@ -41,6 +41,8 @@ jobs:
           node-version: 22
       - name: Build protection service
         run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release
+      - name: Validate Electron entry points
+        run: node --check electron-main.cjs && node --check electron-preload.cjs
       - name: Install desktop dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
