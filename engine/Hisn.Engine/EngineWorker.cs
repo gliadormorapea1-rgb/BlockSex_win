@@ -21,6 +21,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private string[] _allowlistDomains = [];
     private bool _blockVpnExtensions;
     private bool _familyDnsEnabled;
+    private bool _blockBrowserProxy;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -60,7 +61,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled);
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -181,7 +182,9 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                     vpnPolicy.TryGetProperty("blockProxyExtensions", out var extensionToggle) && extensionToggle.ValueKind == JsonValueKind.True;
                 _familyDnsEnabled = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("familyDnsEnabled", out var familyDns) && familyDns.ValueKind == JsonValueKind.True;
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled);
+                _blockBrowserProxy = vpnPolicy.ValueKind == JsonValueKind.Object &&
+                    vpnPolicy.TryGetProperty("blockBrowserVpnFlags", out var browserVpn) && browserVpn.ValueKind == JsonValueKind.True;
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
             }
             else
@@ -191,6 +194,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _allowlistDomains = [];
                 _blockVpnExtensions = false;
                 _familyDnsEnabled = false;
+                _blockBrowserProxy = false;
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
