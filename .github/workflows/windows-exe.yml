@@ -75,18 +75,18 @@ jobs:
       - name: Verify final installer and staged helper
         shell: pwsh
         run: |
-          $installers = @(Get-ChildItem "release/*.exe" -File)
+          $installers = @(Get-ChildItem "release/*-setup.exe" -File)
           if ($installers.Count -ne 1) { throw "Expected exactly one final installer." }
           if (!(Test-Path "installer/upgrade-uninstaller.exe")) { throw "Upgrade uninstaller staging file is missing." }
           Write-Output "Final installer: $($installers[0].Name) ($([math]::Round($installers[0].Length / 1MB, 2)) MB)"
       - name: Report installer size
         shell: pwsh
         run: |
-          Get-ChildItem release/*.exe | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
+          Get-ChildItem release/*-setup.exe | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: HisnWindows-Installer
-          path: release/*.exe
+          path: release/*-setup.exe
           if-no-files-found: error
           retention-days: 30
