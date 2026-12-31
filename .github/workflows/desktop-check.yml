@@ -41,8 +41,6 @@ jobs:
           node-version: 22
       - name: Build protection service
         run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release
-      - name: Build uninstall authorization helper
-        run: dotnet build engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release
       - name: Install desktop dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
