@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using System.Security.Cryptography;
 
 namespace Hisn.Engine;
 
@@ -11,6 +12,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private const string PipeName = "HisnWindows.Control";
     private readonly FirewallManager _firewall = new(logger);
     private readonly BrowserPolicyManager _browserPolicies = new(browserLogger);
+    private readonly PasswordVault _passwordVault = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -96,10 +98,53 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 ok = true,
                 service = "running",
                 youtubeRestrictedMode = "strict",
+                administratorPasswordConfigured = _passwordVault.IsConfigured,
                 managedBrowsers = new[] { "Google Chrome", "Microsoft Edge" },
                 engineVersion = typeof(EngineWorker).Assembly.GetName().Version?.ToString()
             }));
             return;
+        }
+
+        if (string.Equals(command, "setPassword", StringComparison.Ordinal))
+        {
+            if (!IsAdministratorClient(pipe))
+            {
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "Administrator approval is required to initialize the password." }));
+                return;
+            }
+            var newPassword = root.TryGetProperty("password", out var newPasswordElement) ? newPasswordElement.GetString() : null;
+            try
+            {
+                if (_passwordVault.IsConfigured)
+                    throw new InvalidOperationException("Administrator password is already configured.");
+                _passwordVault.SetPassword(newPassword ?? string.Empty);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, configured = true }));
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or CryptographicException)
+            {
+                logger.LogWarning(ex, "Administrator password initialization failed.");
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = ex.Message }));
+            }
+            return;
+        }
+
+        if (string.Equals(command, "verifyPassword", StringComparison.Ordinal))
+        {
+            var candidate = root.TryGetProperty("password", out var candidateElement) ? candidateElement.GetString() : null;
+            var valid = _passwordVault.IsConfigured && _passwordVault.Verify(candidate ?? string.Empty);
+            await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, valid }));
+            return;
+        }
+
+        if (string.Equals(command, "blockIp", StringComparison.Ordinal) ||
+            string.Equals(command, "unblockIp", StringComparison.Ordinal))
+        {
+            var candidate = root.TryGetProperty("password", out var candidateElement) ? candidateElement.GetString() : null;
+            if (!_passwordVault.IsConfigured || !_passwordVault.Verify(candidate ?? string.Empty))
+            {
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "A valid administrator password is required." }));
+                return;
+            }
         }
 
         if (!IsAdministratorClient(pipe))
