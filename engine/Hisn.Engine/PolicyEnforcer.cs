@@ -430,7 +430,13 @@ public sealed class PolicyEnforcer
     {
         Directory.CreateDirectory(_directory);
         RestrictDirectory();
-        var json = JsonSerializer.SerializeToUtf8Bytes(new PolicySnapshot(_blockedDomains, _blockedExecutables, _appUsageSeconds, _usageDate));
+        var json = JsonSerializer.SerializeToUtf8Bytes(new PolicySnapshot(
+            _blockedDomains, _blockedExecutables, _appUsageSeconds, _usageDate,
+            _siteRules.ValueKind == JsonValueKind.Undefined ? null : _siteRules,
+            _appRules.ValueKind == JsonValueKind.Undefined ? null : _appRules,
+            _schedules.ValueKind == JsonValueKind.Undefined ? null : _schedules,
+            _exceptions.ValueKind == JsonValueKind.Undefined ? null : _exceptions,
+            _enforceDomains));
         var protectedBytes = ProtectedData.Protect(json, null, DataProtectionScope.LocalMachine);
         var temp = _file + ".new";
         File.WriteAllBytes(temp, protectedBytes);
@@ -451,6 +457,11 @@ public sealed class PolicyEnforcer
             _blockedExecutables = saved?.Executables ?? [];
             _appUsageSeconds = saved?.AppUsageSeconds ?? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             _usageDate = saved?.UsageDate ?? DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+            _siteRules = saved?.SiteRules ?? default;
+            _appRules = saved?.AppRules ?? default;
+            _schedules = saved?.Schedules ?? default;
+            _exceptions = saved?.Exceptions ?? default;
+            _enforceDomains = saved?.EnforceDomains ?? false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
@@ -549,5 +560,14 @@ public sealed class PolicyEnforcer
         return Uri.CheckHostName(domain) == UriHostNameType.Dns ? domain : null;
     }
 
-    private sealed record PolicySnapshot(string[] Domains, string[] Executables, Dictionary<string, double>? AppUsageSeconds = null, string? UsageDate = null);
+    private sealed record PolicySnapshot(
+        string[] Domains,
+        string[] Executables,
+        Dictionary<string, double>? AppUsageSeconds = null,
+        string? UsageDate = null,
+        JsonElement? SiteRules = null,
+        JsonElement? AppRules = null,
+        JsonElement? Schedules = null,
+        JsonElement? Exceptions = null,
+        bool? EnforceDomains = null);
 }
