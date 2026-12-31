@@ -383,6 +383,7 @@ export default function App() {
               engineConnected={engineStatus.ok}
               engineVersion={engineStatus.engineVersion}
               administratorPasswordConfigured={engineStatus.administratorPasswordConfigured}
+              onPasswordChanged={() => { setAuthenticated(false); setAdminSessionToken(null); }}
             />
           )}
         </main>
