@@ -20,6 +20,10 @@
     MessageBox MB_ICONSTOP "ملف محرك الحماية غير موجود داخل ملفات التثبيت. أُلغيت العملية."
     Abort
   engine_present:
+  IfFileExists "$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe" guard_present
+    MessageBox MB_ICONSTOP "ملف التحقق من إزالة التثبيت غير موجود. أُلغيت العملية."
+    Abort
+  guard_present:
 
   ; Remove an older service registration first.
   nsExec::ExecToLog '"$SYSDIR\sc.exe" stop HisnWindowsEngine'
@@ -60,6 +64,14 @@
 !macroend
 
 !macro customUnInstall
+  DetailPrint "Checking the shared .NET Desktop Runtime before uninstall..."
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\install-runtime.ps1"'
+  Pop $0
+  StrCmp $0 "0" uninstall_runtime_ready
+    MessageBox MB_ICONSTOP "تعذر تجهيز بيئة تشغيل التحقق من الإزالة. لم تتم إزالة البرنامج."
+    Abort
+  uninstall_runtime_ready:
+
   DetailPrint "Verifying administrator password before uninstall..."
   ExecWait '"$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe"' $0
   StrCmp $0 "0" uninstall_authorized
