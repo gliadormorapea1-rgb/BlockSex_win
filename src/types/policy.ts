@@ -49,6 +49,7 @@ export interface AppRule {
   name: string;
   processName: string;
   exeName?: string;
+  executablePath?: string;
   packageType: PackageType;
   category: RuleCategory;
   enabled: boolean;

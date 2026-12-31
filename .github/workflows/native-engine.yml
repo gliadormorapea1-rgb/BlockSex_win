@@ -1,0 +1,27 @@
+name: Native Windows engine CI
+
+on:
+  push:
+    branches: [rebuild/native-windows-engine]
+    paths:
+      - "engine/**"
+      - ".github/workflows/native-engine.yml"
+  pull_request:
+    paths:
+      - "engine/**"
+      - ".github/workflows/native-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-engine:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build protection service
+        run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release

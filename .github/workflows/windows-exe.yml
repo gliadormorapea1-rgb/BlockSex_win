@@ -1,15 +1,18 @@
-name: Build Windows EXE installer
+name: Build Hisn Windows installer
 
 on:
   push:
-    branches: [main]
+    branches: [rebuild/native-windows-engine]
     paths:
       - "package.json"
       - "electron-main.cjs"
+      - "electron-preload.cjs"
       - "src/**"
       - "public/**"
       - "index.html"
       - "vite.config.ts"
+      - "engine/**"
+      - "installer/**"
       - ".github/workflows/windows-exe.yml"
   workflow_dispatch:
 
@@ -26,14 +29,57 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish Windows protection service
+        run: dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/publish
+      - name: Verify framework-dependent publish outputs
+        shell: pwsh
+        run: |
+          Write-Output "Protection service publish contents:"
+          Get-ChildItem "engine/publish" | Select-Object Name,Length | Format-Table -AutoSize
+          $required = @(
+            "engine/publish/Hisn.Engine.exe"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) { throw "Required packaged file is missing: $path" }
+          }
+      - name: Validate Electron entry points
+        run: node --check electron-main.cjs && node --check electron-preload.cjs
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Build installer and portable EXE
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Build staging installer to generate the authenticated upgrade uninstaller
         run: npm run desktop:dist
-      - name: Upload Windows installers
+      - name: Stage the generated upgrade uninstaller
+        shell: pwsh
+        run: |
+          if (!(Test-Path "installer/upgrade-uninstaller.exe")) {
+            throw "NSIS did not stage the generated upgrade uninstaller."
+          }
+          if ((Get-Item "installer/upgrade-uninstaller.exe").Length -lt 100KB) {
+            throw "Generated upgrade uninstaller is unexpectedly small."
+          }
+      - name: Build final installer with staged upgrade uninstaller
+        run: npm run desktop:dist
+      - name: Verify final installer and staged helper
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem "release/*-setup.exe" -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one final installer." }
+          if (!(Test-Path "installer/upgrade-uninstaller.exe")) { throw "Upgrade uninstaller staging file is missing." }
+          Write-Output "Final installer: $($installers[0].Name) ($([math]::Round($installers[0].Length / 1MB, 2)) MB)"
+      - name: Report installer size
+        shell: pwsh
+        run: |
+          Get-ChildItem release/*-setup.exe | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: Hisn-Windows-EXE
-          path: release/*.exe
+          name: HisnWindows-Installer
+          path: release/*-setup.exe
           if-no-files-found: error
           retention-days: 30

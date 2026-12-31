@@ -972,7 +972,6 @@ use std::path::Path;
 
 pub fn set_file_lock(enable: bool) {
     let targets = [
-        HOSTS_PATH,
         POLICY_PATH,
         HOSTS_BACKUP_PATH,
         EXE_PATH,

@@ -1,0 +1,55 @@
+name: Windows desktop validation
+
+on:
+  push:
+    branches: [rebuild/native-windows-engine]
+    paths:
+      - "src/**"
+      - "engine/**"
+      - "installer/**"
+      - "electron-main.cjs"
+      - "electron-preload.cjs"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/desktop-check.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "engine/**"
+      - "installer/**"
+      - "electron-main.cjs"
+      - "electron-preload.cjs"
+      - "package.json"
+      - "tsconfig.json"
+      - ".github/workflows/desktop-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build protection service
+        run: dotnet build engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release
+      - name: Validate Electron entry points
+        run: node --check electron-main.cjs && node --check electron-preload.cjs
+      - name: Install desktop dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run lint
+      - name: Build desktop UI
+        run: npm run build
+      - name: Verify runtime bootstrapper
+        shell: pwsh
+        run: |
+          if (!(Test-Path "installer/install-runtime.ps1")) { throw "Runtime bootstrapper is missing." }

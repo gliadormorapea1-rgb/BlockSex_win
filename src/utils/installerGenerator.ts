@@ -149,7 +149,6 @@ New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 
 # فك أي قفل سابق قبل التحديث
 foreach ($oldFile in @(
-  "$env:SystemRoot\\System32\drivers\\etc\\hosts",
   (Join-Path $root "policy.json"),
   (Join-Path $root "hosts.hisn"),
   (Join-Path $root "hisn-daemon.ps1"),
@@ -162,6 +161,14 @@ foreach ($oldFile in @(
     icacls "$oldFile" /grant "*S-1-5-32-544:(F)" /Q 2>$null | Out-Null
     attrib -R -S -H "$oldFile" 2>$null | Out-Null
   }
+}
+
+# Repair only legacy explicit DENY ACEs previously added to hosts by Hisn.
+# Do not take ownership or replace the Windows file's existing ACL.
+$legacyHosts = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+if (Test-Path $legacyHosts) {
+  icacls "$legacyHosts" /remove:d "*S-1-5-32-545" /remove:d "*S-1-5-32-544" /Q 2>$null | Out-Null
+  attrib -R "$legacyHosts" 2>$null | Out-Null
 }
 
 Write-Host "[1/8] كتابة ملفات النظام المشتركة وأداة hisn-ctl..." -ForegroundColor Cyan

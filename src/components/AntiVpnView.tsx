@@ -16,38 +16,38 @@ type BooleanTamperKey = {
 }[keyof TamperConfig];
 
 const VPN_TOGGLES: Array<{ key: BooleanVpnKey; title: string; desc: string }> = [
-  { key: 'enforceWindowsFirewall', title: 'جدار حماية Windows Defender Firewall', desc: 'إسقاط حركة VPN و DoT/DoH قبل مغادرة الجهاز' },
-  { key: 'blockWireGuard', title: 'حظر WireGuard (UDP 51820)', desc: 'منع ProtonVPN و Mullvad و NordLynx' },
-  { key: 'blockOpenVpn', title: 'حظر OpenVPN (UDP/TCP 1194)', desc: 'إغلاق منافذ OpenVPN القياسية' },
-  { key: 'blockIpsec', title: 'حظر IPsec / IKEv2 (500, 4500)', desc: 'منع أنفاق IKEv2 المشفّرة' },
-  { key: 'blockPptpL2tp', title: 'حظر PPTP / L2TP (1723, 1701)', desc: 'منع بروتوكولات النفق القديمة' },
-  { key: 'blockWarp', title: 'حظر Cloudflare WARP (UDP 2408)', desc: 'إسقاط نفق WARP وتطبيقاته' },
-  { key: 'blockTor', title: 'حظر شبكة Tor (9001/9030/9050/9150)', desc: 'منع التوجيه البصلي وتجاوز الحظر' },
-  { key: 'blockShadowsocks', title: 'حظر Shadowsocks / SOCKS5', desc: 'إغلاق منافذ 1080 و 8388 و 8443' },
-  { key: 'blockQuic', title: 'حظر بروتوكول QUIC (UDP 443)', desc: 'إجبار المتصفح على TCP لضمان دقة الحظر' },
-  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'منع تجاوز حظر DNS داخل المتصفحات وعبر منفذ 853' },
-  { key: 'blockProxyExtensions', title: 'حظر إضافات الـ VPN في المتصفحات', desc: 'منع إضافات ProtonVPN و NordVPN و Browsec وغيرها عبر Registry' },
-  { key: 'blockBrowserVpnFlags', title: 'تعطيل البروكسي والتصفح الخفي', desc: 'فرض ProxyMode direct وإغلاق Incognito / InPrivate' },
-  { key: 'applyEdgePolicy', title: 'تطبيق السياسات على Microsoft Edge', desc: 'قفل Edge بجانب Chrome و Brave و Chromium و Firefox' },
-  { key: 'killTunnelInterfaces', title: 'تعطيل محولات الأنفاق تلقائيًا', desc: 'إيقاف محولات tun / wg / wintun / warp عبر Disable-NetAdapter' },
-  { key: 'enforceDnsSinkhole', title: 'حظر DNS عبر ملف hosts + Canary Domains', desc: 'توجيه النطاقات المحظورة إلى 0.0.0.0 وتفريغ ذاكرة DNS' },
-  { key: 'enforceSafeSearch', title: 'فرض البحث الآمن (SafeSearch)', desc: 'توجيه Google و Bing و YouTube للوضع الآمن' },
-  { key: 'familyDnsEnabled', title: 'تفعيل DNS عائلي مصفّى', desc: 'ضبط 1.1.1.3 و 9.9.9.11 تلقائيًا على محولات الشبكة' },
+  { key: 'enforceWindowsFirewall', title: 'جدار حماية Windows Defender Firewall', desc: 'قواعد Windows Firewall لمنافذ VPN القياسية وعناوين IP المحددة؛ لا تمنع الأنفاق المخصصة بالكامل' },
+  { key: 'blockWireGuard', title: 'حظر WireGuard (UDP 51820)', desc: 'حظر منفذ WireGuard الافتراضي وإيقاف عملية WireGuard المعروفة؛ المنافذ المخصصة قد تتجاوز' },
+  { key: 'blockOpenVpn', title: 'حظر OpenVPN (UDP/TCP 1194)', desc: 'حظر TCP/UDP 1194 وإيقاف عمليات OpenVPN المعروفة' },
+  { key: 'blockIpsec', title: 'حظر IPsec / IKEv2 (500, 4500)', desc: 'حظر UDP 500/4500 وحزم ESP القياسية' },
+  { key: 'blockPptpL2tp', title: 'حظر PPTP / L2TP (1723, 1701)', desc: 'حظر TCP 1723 وUDP 1701 وبروتوكول GRE' },
+  { key: 'blockWarp', title: 'حظر Cloudflare WARP (UDP 2408)', desc: 'حظر UDP 2408 وإيقاف خدمات WARP المعروفة' },
+  { key: 'blockTor', title: 'حظر شبكة Tor (9001/9030/9050/9150)', desc: 'إيقاف عملية tor.exe المعروفة فقط؛ لا يضمن حظر Tor Browser أو كل مرحلات Tor' },
+  { key: 'blockShadowsocks', title: 'حظر Shadowsocks / SOCKS5', desc: 'حظر المنفذ الافتراضي 8388 وإيقاف بعض عمليات Shadowsocks/V2Ray المعروفة' },
+  { key: 'blockQuic', title: 'حظر بروتوكول QUIC (UDP 443)', desc: 'حظر UDP 443؛ قد يتراجع المتصفح إلى TCP' },
+  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'DoH-off مفروض في Chrome وEdge دائمًا؛ عند تفعيل الخيار يُحظر أيضًا TCP 853 الخاص بـ DoT' },
+  { key: 'blockProxyExtensions', title: 'حظر إضافات الـ VPN في المتصفحات', desc: 'غير مطبق بعد: لا يوجد حظر موثوق لإضافات VPN في هذا الإصدار' },
+  { key: 'blockBrowserVpnFlags', title: 'تعطيل البروكسي والتصفح الخفي', desc: 'غير مطبق بعد: لا يتم فرض إعدادات البروكسي أو التصفح الخفي' },
+  { key: 'applyEdgePolicy', title: 'تطبيق السياسات على Microsoft Edge', desc: 'سياسات الجهاز مطبقة على Chrome وEdge فقط؛ هذا الخيار لا يضيف متصفحات أخرى' },
+  { key: 'killTunnelInterfaces', title: 'تعطيل محولات الأنفاق تلقائيًا', desc: 'غير مطبق بعد؛ لم يتم تعطيل محولات الشبكة لتجنب قطع اتصال الجهاز' },
+  { key: 'enforceDnsSinkhole', title: 'حظر DNS عبر ملف hosts + Canary Domains', desc: 'تطبيق النطاقات المحظورة عبر hosts وURLBlocklist في Chrome وEdge؛ لا يوجد Canary DNS' },
+  { key: 'enforceSafeSearch', title: 'فرض البحث الآمن (SafeSearch)', desc: 'Restricted Mode ليوتيوب مطبق؛ فرض SafeSearch العام غير مطبق بعد' },
+  { key: 'familyDnsEnabled', title: 'تفعيل DNS عائلي مصفّى', desc: 'غير مطبق بعد: لم يتم تغيير DNS الشبكة تلقائيًا' },
 ];
 
 const TAMPER_TOGGLES: Array<{ key: BooleanTamperKey; title: string; desc: string }> = [
-  { key: 'preventUninstall', title: 'منع إلغاء التثبيت مطلقًا', desc: 'يرفض أوامر --uninstall و --unlock ويقفل إزالة التطبيق من ويندوز' },
-  { key: 'serviceDaclLock', title: 'قفل صلاحيات الخدمة (Service DACL)', desc: 'يمنع إيقاف أو حذف خدمة الحارس حتى بصلاحيات المسؤول العادية' },
-  { key: 'mutualWatchdog', title: 'الحارس المزدوج (Mutual Watchdog)', desc: 'عمليتان تراقب كل منهما الأخرى لإعادة التشغيل الفوري عند القتل' },
-  { key: 'hideFromControlPanel', title: 'حماية قائمة البرامج (NoRemove=1)', desc: 'إخفاء زر الإزالة والتعديل من لوحة التحكم وإعدادات Windows 10' },
-  { key: 'blockTaskMgrTamper', title: 'إيقاف أوامر التعطيل (taskkill / sc delete)', desc: 'يغلق تلقائيًا أي أمر يحاول حذف مهام أو ملفات حصن ويندوز' },
-  { key: 'immutableConfigs', title: 'قفل الملفات (icacls Deny + ReadOnly)', desc: 'منع تعديل أو حذف hosts والسياسة والسكريبتات' },
-  { key: 'taskWatchdog', title: 'الحارس التبادلي (Task Scheduler Watchdog)', desc: 'إعادة تشغيل الخدمة والتحقق من Firewall كل دقيقة' },
-  { key: 'preventHostsEdit', title: 'استعادة ملف hosts تلقائيًا', desc: 'فحص SHA256 وإعادة الملف فور رصد أي تعديل' },
+  { key: 'preventUninstall', title: 'منع الإزالة من الحسابات العادية', desc: 'المزيل الرسمي يطلب كلمة مرور المشرف بعد إعدادها؛ مسؤول Windows يستطيع تجاوز الحماية يدويًا' },
+  { key: 'serviceDaclLock', title: 'قفل صلاحيات الخدمة (Service DACL)', desc: 'مطبق عبر Service DACL: الحسابات العادية لا تستطيع الإيقاف أو الحذف أو تغيير الإعدادات' },
+  { key: 'mutualWatchdog', title: 'الحارس المزدوج (Mutual Watchdog)', desc: 'غير مطبق بعد' },
+  { key: 'hideFromControlPanel', title: 'حماية قائمة البرامج (NoRemove=1)', desc: 'غير مطبق بعد؛ المزيل الرسمي محمي بكلمة المرور بدل إخفائه' },
+  { key: 'blockTaskMgrTamper', title: 'إيقاف أوامر التعطيل (taskkill / sc delete)', desc: 'رصد محاولات العبث بالخدمة وتسجيلها؛ لا توجد حماية مطبقة بعد' },
+  { key: 'immutableConfigs', title: 'قفل الملفات (icacls Deny + ReadOnly)', desc: 'حماية ملفات السياسة بصلاحيات Windows بعد تثبيت المحرك' },
+  { key: 'taskWatchdog', title: 'الحارس التبادلي (Task Scheduler Watchdog)', desc: 'Windows Service Recovery يعيد تشغيل الخدمة عند فشلها؛ لا يوجد Task Scheduler watchdog مستقل' },
+  { key: 'preventHostsEdit', title: 'استعادة ملف hosts تلقائيًا', desc: 'الخدمة تعيد تطبيق مدخلات hosts المُدارة كل 5 ثوانٍ؛ لا تفحص SHA256 للملف بالكامل' },
   { key: 'preventClockTamper', title: 'مانع التلاعب بساعة النظام', desc: 'رصد القفزات الزمنية وتفعيل المزامنة التلقائية w32time' },
-  { key: 'blockAltBrowsers', title: 'حظر المتصفحات البديلة غير المصرّح بها', desc: 'إغلاق Tor و Opera و Vivaldi و LibreWolf وغيرها تلقائيًا' },
-  { key: 'blockPortableApps', title: 'حظر برامج VPN المحمولة من Temp', desc: 'إيقاف الملفات المشبوهة المشغّلة من مجلدات Temp' },
-  { key: 'blockIfeoBypass', title: 'قفل التطبيقات عبر IFEO Registry', desc: 'منع تشغيل ملفات .exe المحظورة نهائيًا قبل بدءها' },
+  { key: 'blockAltBrowsers', title: 'حظر المتصفحات البديلة غير المصرّح بها', desc: 'غير مطبق كقائمة متصفحات عامة؛ يمكن إضافة ملف تنفيذي محدد لقائمة التطبيقات المحظورة' },
+  { key: 'blockPortableApps', title: 'حظر برامج VPN المحمولة من Temp', desc: 'غير مطبق بعد' },
+  { key: 'blockIfeoBypass', title: 'قفل التطبيقات عبر IFEO Registry', desc: 'غير مطبق بعد؛ المحرك ينهي العملية بعد اكتشافها ولا يمنع بدايتها' },
   { key: 'customBlockPageEnabled', title: 'شاشة الحظر المحلية العربية (/blocked)', desc: 'عرض رسالة تذكير محلية على منفذ 47820' },
   { key: 'desktopNotifications', title: 'إشعارات ويندوز الفورية (BalloonTip)', desc: 'عرض تنبيه فوري عند الحظر أو محاولة التجاوز' },
   { key: 'installSystemTray', title: 'تثبيت أيقونة شريط المهام (System Tray)', desc: 'تشغيل أيقونة الحماية عند تسجيل الدخول لويندوز' },
@@ -115,14 +115,14 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
           مضاد الـ VPN والحماية ضد التلاعب
         </h1>
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">
-          كل خيار هنا يُترجم مباشرةً إلى قواعد <span className="font-mono-ltr">Windows Defender Firewall</span> وسياسات <span className="font-mono-ltr">Registry</span> وخدمة <span className="font-mono-ltr">hisn-daemon.ps1</span> داخل المثبّت.
+          الخدمة تطبق الميزات المدعومة بعد تسجيل دخول المشرف. حظر المنافذ القياسية لا يمنع كل VPN أو أنفاق TLS أو المنافذ المخصصة.
         </p>
       </div>
 
       <section className="rounded-xl border border-[#E2E6EC] dark:border-[#223047] bg-white dark:bg-[#121B29] p-6">
         <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">حظر عناوين IP محددة</h2>
-        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">حظر الاتصالات الصادرة من الجهاز إلى العناوين المحددة عبر Windows Defender Firewall.</p>
-        <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للحظر</button></div>
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">قائمة عناوين IP المطلوبة للحظر. تُرسل القائمة إلى خدمة Windows بعد تسجيل دخول المشرف، وتُطبّق كقواعد حظر صادرة.</p>
+        <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للقائمة</button></div>
         <div className="mt-3 flex flex-wrap gap-2">{(policy.vpn.blockedIps || []).map((ip) => <span key={ip} dir="ltr" className="inline-flex items-center gap-2 rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-1.5 text-xs font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]">{ip}<button type="button" onClick={() => onUpdatePolicy((prev) => ({ ...prev, vpn: { ...prev.vpn, blockedIps: (prev.vpn.blockedIps || []).filter((x) => x !== ip) } }), { type: "policy_change", target: "vpn.blockedIps", detail: "إزالة عنوان IP من قائمة الحظر." })} className="text-red-600 dark:text-red-400 cursor-pointer">×</button></span>)}{(policy.vpn.blockedIps || []).length === 0 && <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">لا توجد عناوين IP محظورة حاليًا.</p>}</div>
       </section>
 
@@ -167,7 +167,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
                         : 'border-[#E2E6EC] dark:border-[#223047] text-[#64748B] dark:text-[#94A3B8]'
                     }`}
                   >
-                    {active ? 'مفعّل' : 'معطّل'}
+                    {active ? 'مطلوب' : 'غير مطلوب'}
                   </button>
                 </div>
               );
@@ -328,7 +328,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
             منافذ البروكسي الإضافية المحظورة (TCP)
           </h2>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">
-            تُضاف تلقائيًا إلى مجموعة <span className="font-mono-ltr">HisnWindowsGuard</span> في Windows Firewall.
+            تطبقها خدمة Windows داخل مجموعة <span className="font-mono-ltr">HisnWindows VPN Guard</span> في Windows Firewall.
           </p>
           <div className="flex gap-2 mb-3">
             <input
@@ -380,7 +380,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
             بادئات محولات النفق المحظورة
           </h2>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">
-            يتم تعطيل أي محول شبكة (NetAdapter) يبدأ اسمه بإحدى هذه البادئات فور ظهوره.
+            هذه بادئات محفوظة ضمن السياسة فقط؛ التعطيل التلقائي لمحولات الشبكة غير مطبق في هذا الإصدار.
           </p>
           <div className="flex gap-2 mb-3">
             <input
