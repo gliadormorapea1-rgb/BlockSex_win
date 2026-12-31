@@ -6,14 +6,21 @@ using System.Text.Json;
 
 namespace Hisn.Engine;
 
-public sealed class EngineWorker(ILogger<EngineWorker> logger) : BackgroundService
+public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger) : BackgroundService
 {
     private const string PipeName = "HisnWindows.Control";
     private readonly FirewallManager _firewall = new(logger);
+    private readonly BrowserPolicyManager _browserPolicies = new(browserLogger);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation("Hisn Windows Engine started.");
+
+        // Apply at startup and reassert periodically so ordinary users cannot
+        // silently relax managed Chrome/Edge YouTube restrictions.
+        _browserPolicies.EnforceStrictYouTubeMode();
+        var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -31,6 +38,22 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger) : BackgroundServi
                 logger.LogError(ex, "Control-pipe request failed.");
                 await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
             }
+        }
+
+        await policyTask;
+    }
+
+    private async Task ReassertBrowserPoliciesAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(2));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+                _browserPolicies.EnforceStrictYouTubeMode();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal service shutdown.
         }
     }
 
@@ -72,6 +95,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger) : BackgroundServi
             {
                 ok = true,
                 service = "running",
+                youtubeRestrictedMode = "strict",
+                managedBrowsers = new[] { "Google Chrome", "Microsoft Edge" },
                 engineVersion = typeof(EngineWorker).Assembly.GetName().Version?.ToString()
             }));
             return;
