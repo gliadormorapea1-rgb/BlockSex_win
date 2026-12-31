@@ -737,14 +737,29 @@ function Check-AutoEscalation {
 
 function Ensure-FirewallRules {
   param($Policy)
-  if (-not $Policy.vpn.enforceWindowsFirewall) { return }
   if (-not (Test-Path $script:FwScriptPath)) { return }
   try {
-    $cnt = (Get-NetFirewallRule -Group $script:FwGroup -ErrorAction SilentlyContinue | Measure-Object).Count
-    if ($cnt -eq 0) {
-      & $script:FwScriptPath | Out-Null
+    if (-not $Policy.vpn.enforceWindowsFirewall) {
+      Remove-NetFirewallRule -Group $script:FwGroup -ErrorAction SilentlyContinue
+      $script:LastFirewallPolicyFingerprint = $null
+      return
     }
-  } catch { }
+
+    # Re-apply rules whenever VPN/firewall settings change, not only when
+    # the entire firewall group is empty. This keeps added/removed IPs in sync.
+    $fingerprint = $Policy.vpn | ConvertTo-Json -Depth 8 -Compress
+    $ruleCount = (Get-NetFirewallRule -Group $script:FwGroup -ErrorAction SilentlyContinue | Measure-Object).Count
+    $blockedIpCount = @($Policy.vpn.blockedIps | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }).Count
+    $customIpRuleCount = (Get-NetFirewallRule -DisplayName "Hisn Block Custom IPs" -ErrorAction SilentlyContinue | Measure-Object).Count
+    $ipRuleMissing = ($blockedIpCount -gt 0 -and $customIpRuleCount -eq 0)
+
+    if ($ruleCount -eq 0 -or $ipRuleMissing -or $script:LastFirewallPolicyFingerprint -ne $fingerprint) {
+      & $script:FwScriptPath
+      $script:LastFirewallPolicyFingerprint = $fingerprint
+    }
+  } catch {
+    Write-HisnLog -Type "policy_change" -Target "Windows Firewall" -Detail ("فشل تحديث قواعد جدار الحماية: " + $_.Exception.Message) -Layer "Firewall" -Severity "critical"
+  }
 }
 
 # Main loop
