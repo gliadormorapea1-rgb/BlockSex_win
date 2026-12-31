@@ -310,7 +310,7 @@ export default function App() {
             <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
           </span>
-            {window.hisnEngine && authenticated && <button type="button" onClick={() => setAuthenticated(false); setAdminSessionToken(null)} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
+            {window.hisnEngine && authenticated && <button type="button" onClick={() => { setAuthenticated(false); setAdminSessionToken(null); }} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
           </div>
         </header>
 
