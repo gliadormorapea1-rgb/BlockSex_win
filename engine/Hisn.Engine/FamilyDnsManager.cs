@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
@@ -21,6 +23,7 @@ public sealed class FamilyDnsManager(ILogger<FamilyDnsManager> logger)
         if (enabled)
         {
             Directory.CreateDirectory(_directory);
+            RestrictDirectory();
             if (!File.Exists(BackupPath))
             {
                 var capture = await RunPowerShellAsync(
@@ -58,7 +61,7 @@ public sealed class FamilyDnsManager(ILogger<FamilyDnsManager> logger)
             var protectedBytes = await File.ReadAllBytesAsync(BackupPath, ct);
             var originalJson = Encoding.UTF8.GetString(ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.LocalMachine));
             using var parsed = JsonDocument.Parse(originalJson);
-            var safeJson = JsonSerializer.Serialize(originalJson);
+            var safeJson = "'" + originalJson.Replace("'", "''", StringComparison.Ordinal) + "'";
             var restoreScript = "$ErrorActionPreference='Stop'; $rows=ConvertFrom-Json -InputObject " + safeJson +
                 "; $errors=@(); $adapters=@(Get-NetAdapter -IncludeHidden | Where-Object { $_.ifIndex -gt 0 }); " +
                 "foreach($n in $adapters){ foreach($family in @(@{Name='IPv4';Code=2},@{Name='IPv6';Code=23})){ " +
@@ -76,6 +79,17 @@ public sealed class FamilyDnsManager(ILogger<FamilyDnsManager> logger)
             logger.LogError(ex, "Unable to restore original DNS settings.");
             return new { ok = false, enabled = true, message = "DNS backup could not be read; it was retained.", error = ex.Message };
         }
+    }
+
+    private void RestrictDirectory()
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(true, false);
+        security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        new DirectoryInfo(_directory).SetAccessControl(security);
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunPowerShellAsync(string script, CancellationToken ct)
