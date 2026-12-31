@@ -6,6 +6,10 @@
   ; password verification without clearing the user's active policy.
   ${if} ${isUpdated}
     IfFileExists "$INSTDIR\${UNINSTALL_FILENAME}" 0 upgrade_uninstaller_missing
+    CreateDirectory "$INSTDIR\resources"
+    File /oname=$PLUGINSDIR\HisnWindows-install-runtime.ps1 "${PROJECT_DIR}\installer\install-runtime.ps1"
+    CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-install-runtime.ps1" "$INSTDIR\resources\install-runtime.ps1"
+    IfErrors upgrade_runtime_copy_failed
     SetOutPath "$PLUGINSDIR\hisn-upgrade-engine"
     File /r "${PROJECT_DIR}\engine\publish\*.*"
     CreateDirectory "$INSTDIR\resources\engine\upgrade-helper"
@@ -20,6 +24,9 @@
       Abort
     !endif
     Goto upgrade_init_done
+    upgrade_runtime_copy_failed:
+      MessageBox MB_ICONSTOP "تعذر تجهيز بيئة تشغيل التحديث. لم يتم تغيير النسخة المثبتة."
+      Abort
     upgrade_helper_copy_failed:
       MessageBox MB_ICONSTOP "تعذر تجهيز أداة التحقق من كلمة المرور. لم يتم تغيير النسخة المثبتة."
       Abort
