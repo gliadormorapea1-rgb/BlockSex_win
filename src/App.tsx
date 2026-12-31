@@ -76,6 +76,7 @@ export default function App() {
   const [toast, setToast] = useState<string>('');
   const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; administratorPasswordConfigured?: boolean; error?: string }>({ ok: false, service: 'checking' });
   const [authenticated, setAuthenticated] = useState(false);
+  const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
   const [authConfigured, setAuthConfigured] = useState<boolean | null>(null);
   const [authPassword, setAuthPassword] = useState('');
   const [authConfirm, setAuthConfirm] = useState('');
@@ -121,9 +122,11 @@ export default function App() {
         const result = await window.hisnEngine.setPassword(authPassword);
         if (!result.ok) throw new Error(result.error || 'تعذر إنشاء كلمة المرور.');
         setAuthConfigured(true);
+        setAdminSessionToken(result.sessionToken || null);
       } else {
         const result = await window.hisnEngine.verifyPassword(authPassword);
         if (!result.ok || !result.valid) throw new Error(result.error || 'كلمة المرور غير صحيحة أو المحاولات مؤقتًا مقفولة.');
+        setAdminSessionToken(result.sessionToken || null);
       }
       setAuthenticated(true); setAuthPassword(''); setAuthConfirm('');
     } catch (error) { setAuthError(error instanceof Error ? error.message : 'تعذر التحقق من كلمة المرور.'); }
@@ -284,7 +287,7 @@ export default function App() {
             <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
           </span>
-            {window.hisnEngine && authenticated && <button type="button" onClick={() => setAuthenticated(false)} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
+            {window.hisnEngine && authenticated && <button type="button" onClick={() => setAuthenticated(false); setAdminSessionToken(null)} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
           </div>
         </header>
 
