@@ -51,10 +51,10 @@
   ; Fail closed if the helper cannot reach the service.
   DetailPrint "Verifying administrator password before uninstall..."
   ExecWait '"$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe"' $0
-  \${If} $0 != 0
+  ${If} $0 != 0
     MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة حصن ويندوز."
     Abort
-  \${EndIf}
+  ${EndIf}
 
   DetailPrint "Stopping Hisn Windows protection service..."
   nsExec::ExecToLog '"$SYSDIR\sc.exe" stop HisnWindowsEngine'
