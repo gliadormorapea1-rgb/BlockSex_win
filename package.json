@@ -81,13 +81,6 @@
         ]
       },
       {
-        "from": "engine/uninstall-publish",
-        "to": "uninstall",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
         "from": "installer/install-runtime.ps1",
         "to": "install-runtime.ps1"
       }
