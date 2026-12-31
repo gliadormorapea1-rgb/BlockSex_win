@@ -46,6 +46,11 @@ jobs:
           dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/publish
           dotnet restore engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj
           dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/uninstall-publish
+      - name: Verify packaged native executables
+        shell: pwsh
+        run: |
+          if (!(Test-Path "engine/publish/Hisn.Engine.exe")) { throw "Hisn.Engine.exe was not published." }
+          if (!(Test-Path "engine/uninstall-publish/Hisn.UninstallGuard.exe")) { throw "Hisn.UninstallGuard.exe was not published." }
       - name: Install desktop dependencies
         run: bun install
       - name: TypeScript check
