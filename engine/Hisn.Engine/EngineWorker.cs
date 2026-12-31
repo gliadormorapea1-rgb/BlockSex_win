@@ -29,32 +29,80 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     {
         logger.LogInformation("Hisn Windows Engine started.");
 
-        // Apply at startup and reassert periodically so ordinary users cannot
-        // silently relax managed Chrome/Edge YouTube restrictions.
         _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
         var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
+        var activeClients = new ConcurrentDictionary<int, Task>();
+        using var clientSlots = new SemaphoreSlim(8, 8);
+        var nextClientId = 0;
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            NamedPipeServerStream? pipe = null;
+            var slotAcquired = false;
             try
             {
-                using var pipe = CreateServer();
+                await clientSlots.WaitAsync(stoppingToken);
+                slotAcquired = true;
+                pipe = CreateServer();
                 await pipe.WaitForConnectionAsync(stoppingToken);
-                await HandleClientAsync(pipe, stoppingToken);
+
+                var clientId = Interlocked.Increment(ref nextClientId);
+                var connectedPipe = pipe;
+                pipe = null;
+                var clientTask = HandleClientSafelyAsync(connectedPipe, stoppingToken, clientSlots);
+                activeClients[clientId] = clientTask;
+                _ = clientTask.ContinueWith(
+                    _ => activeClients.TryRemove(clientId, out _),
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+                slotAcquired = false;
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
+                pipe?.Dispose();
+                if (slotAcquired) clientSlots.Release();
                 break;
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Control-pipe request failed.");
-                await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+                pipe?.Dispose();
+                if (slotAcquired) clientSlots.Release();
+                logger.LogError(ex, "Control-pipe accept failed.");
+                try { await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken); }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             }
         }
 
+        await Task.WhenAll(activeClients.Values);
         await Task.WhenAll(policyTask, enforcementTask);
+    }
+
+    private async Task HandleClientSafelyAsync(
+        NamedPipeServerStream pipe,
+        CancellationToken ct,
+        SemaphoreSlim clientSlots)
+    {
+        using (pipe)
+        {
+            try
+            {
+                await HandleClientAsync(pipe, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // Normal service shutdown.
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Control-pipe client request failed.");
+            }
+            finally
+            {
+                clientSlots.Release();
+            }
+        }
     }
 
     private async Task ReassertBrowserPoliciesAsync(CancellationToken ct)
