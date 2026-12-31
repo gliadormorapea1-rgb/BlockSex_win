@@ -8,13 +8,14 @@ using System.Collections.Concurrent;
 
 namespace Hisn.Engine;
 
-public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger, ILogger<PolicyEnforcer> policyLogger) : BackgroundService
+public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger, ILogger<PolicyEnforcer> policyLogger, ILogger<VpnFirewallManager> vpnLogger) : BackgroundService
 {
     private const string PipeName = "HisnWindows.Control";
     private readonly FirewallManager _firewall = new(logger);
     private readonly BrowserPolicyManager _browserPolicies = new(browserLogger);
     private readonly PasswordVault _passwordVault = new();
     private readonly PolicyEnforcer _policyEnforcer = new(policyLogger);
+    private readonly VpnFirewallManager _vpnFirewall = new(vpnLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -149,10 +150,20 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "An active administrator session is required." }));
                 return;
             }
-            var result = string.Equals(command, "applyPolicy", StringComparison.Ordinal)
-                ? _policyEnforcer.Apply(root)
-                : _policyEnforcer.Clear();
-            await writer.WriteLineAsync(JsonSerializer.Serialize(result));
+            if (string.Equals(command, "applyPolicy", StringComparison.Ordinal))
+            {
+                var siteAndAppResult = _policyEnforcer.Apply(root);
+                var vpnResult = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object
+                    ? await _vpnFirewall.ApplyAsync(vpnPolicy, ct)
+                    : null;
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
+            }
+            else
+            {
+                var clearResult = _policyEnforcer.Clear();
+                await _vpnFirewall.ClearAsync(ct);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
+            }
             return;
         }
 
