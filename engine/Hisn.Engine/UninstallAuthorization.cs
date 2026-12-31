@@ -206,7 +206,7 @@ internal sealed class PasswordDialog : Form
     private readonly TextBox _password = new() { UseSystemPasswordChar = true, Dock = DockStyle.Top, MaxLength = 256 };
     public string Password => _password.Text;
 
-    public PasswordDialog()
+    public PasswordDialog(bool isUpgrade = false)
     {
         Text = isUpgrade ? "تأكيد كلمة مرور المشرف للتحديث" : "تأكيد كلمة مرور المشرف";
         Width = 420;
