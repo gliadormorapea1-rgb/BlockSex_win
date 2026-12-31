@@ -8,12 +8,13 @@ using System.Collections.Concurrent;
 
 namespace Hisn.Engine;
 
-public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger) : BackgroundService
+public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger, ILogger<PolicyEnforcer> policyLogger) : BackgroundService
 {
     private const string PipeName = "HisnWindows.Control";
     private readonly FirewallManager _firewall = new(logger);
     private readonly BrowserPolicyManager _browserPolicies = new(browserLogger);
     private readonly PasswordVault _passwordVault = new();
+    private readonly PolicyEnforcer _policyEnforcer = new(policyLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -24,6 +25,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         // silently relax managed Chrome/Edge YouTube restrictions.
         _browserPolicies.EnforceStrictYouTubeMode();
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
+        var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -44,7 +46,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             }
         }
 
-        await policyTask;
+        await Task.WhenAll(policyTask, enforcementTask);
     }
 
     private async Task ReassertBrowserPoliciesAsync(CancellationToken ct)
@@ -135,6 +137,22 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             var candidate = root.TryGetProperty("password", out var candidateElement) ? candidateElement.GetString() : null;
             var valid = _passwordVault.IsConfigured && _passwordVault.Verify(candidate ?? string.Empty);
             await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, valid, sessionToken = valid ? CreateSessionToken() : null }));
+            return;
+        }
+
+        if (string.Equals(command, "applyPolicy", StringComparison.Ordinal) ||
+            string.Equals(command, "clearPolicy", StringComparison.Ordinal))
+        {
+            var token = root.TryGetProperty("sessionToken", out var tokenElement) ? tokenElement.GetString() : null;
+            if (!IsValidSessionToken(token))
+            {
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "An active administrator session is required." }));
+                return;
+            }
+            var result = string.Equals(command, "applyPolicy", StringComparison.Ordinal)
+                ? _policyEnforcer.Apply(root)
+                : _policyEnforcer.Clear();
+            await writer.WriteLineAsync(JsonSerializer.Serialize(result));
             return;
         }
 
