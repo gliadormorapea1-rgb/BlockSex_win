@@ -39,9 +39,10 @@ public sealed class FirewallManager(ILogger logger)
         var result = await RunNetshAsync(
             ["advfirewall", "firewall", "delete", "rule", $"name={GetRuleName(ip)}"], ct);
 
-        return result.ExitCode == 0
-            ? new { ok = true, ip, message = "Managed IP rule removed." }
-            : new { ok = false, ip, error = "Could not remove the managed rule.", details = result.Error };
+        if (result.ExitCode == 0)
+            return new { ok = true, ip, error = (string?)null, details = (string?)null, message = "Managed IP rule removed." };
+
+        return new { ok = false, ip, error = "Could not remove the managed rule.", details = result.Error, message = (string?)null };
     }
 
     private static string GetRuleName(string ip)
