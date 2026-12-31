@@ -1,4 +1,18 @@
 !macro customInstall
+  DetailPrint "Checking the shared .NET Desktop Runtime..."
+
+  IfFileExists "$INSTDIR\resources\install-runtime.ps1" runtime_script_present
+    MessageBox MB_ICONSTOP "ملف تجهيز بيئة التشغيل غير موجود. أُلغيت العملية."
+    Abort
+  runtime_script_present:
+
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\install-runtime.ps1"'
+  Pop $0
+  StrCmp $0 "0" runtime_ready
+    MessageBox MB_ICONSTOP "تعذر تثبيت بيئة تشغيل .NET المطلوبة. تأكد من اتصال الإنترنت ثم أعد المحاولة."
+    Abort
+  runtime_ready:
+
   DetailPrint "Installing Hisn Windows protection service..."
 
   ; extraResources are installed under $INSTDIR\resources.
