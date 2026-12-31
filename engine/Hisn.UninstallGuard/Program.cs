@@ -28,7 +28,11 @@ internal static class Program
             dialog.ClearPassword();
             var result = SendCommand(new { command = "verifyPassword", password });
             password = string.Empty;
-            return result.TryGetProperty("valid", out var valid) && valid.GetBoolean() ? 0 : 3;
+            if (!result.TryGetProperty("valid", out var valid) || !valid.GetBoolean()) return 3;
+            if (!result.TryGetProperty("sessionToken", out var tokenElement) || string.IsNullOrWhiteSpace(tokenElement.GetString())) return 4;
+            var cleanup = SendCommand(new { command = "clearPolicy", sessionToken = tokenElement.GetString() });
+            if (!cleanup.TryGetProperty("ok", out var cleanupOk) || !cleanupOk.GetBoolean()) return 4;
+            return 0;
         }
         catch (Exception ex)
         {
