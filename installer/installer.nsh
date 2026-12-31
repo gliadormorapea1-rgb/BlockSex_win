@@ -20,10 +20,6 @@
     MessageBox MB_ICONSTOP "ملف محرك الحماية غير موجود داخل ملفات التثبيت. أُلغيت العملية."
     Abort
   engine_present:
-  IfFileExists "$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe" guard_present
-    MessageBox MB_ICONSTOP "ملف التحقق من إزالة التثبيت غير موجود. أُلغيت العملية."
-    Abort
-  guard_present:
 
   ; Remove an older service registration first.
   nsExec::ExecToLog '"$SYSDIR\sc.exe" stop HisnWindowsEngine'
@@ -73,7 +69,7 @@
   uninstall_runtime_ready:
 
   DetailPrint "Verifying administrator password before uninstall..."
-  ExecWait '"$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe"' $0
+  ExecWait '"$INSTDIR\resources\engine\Hisn.Engine.exe" --authorize-uninstall' $0
   StrCmp $0 "0" uninstall_authorized
     MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة Hisn Windows."
     Abort
