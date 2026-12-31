@@ -59,6 +59,7 @@ const BROWSER_CHOICES = ['firefox', 'chrome', 'brave', 'msedge'];
 export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewProps) {
   const [portInput, setPortInput] = useState('');
   const [ifaceInput, setIfaceInput] = useState('');
+  const [ipInput, setIpInput] = useState('');
 
   const handleAddPort = () => {
     const p = Number(portInput.trim());
@@ -72,6 +73,15 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
       vpn: { ...prev.vpn, extraBlockedPorts: [...prev.vpn.extraBlockedPorts, p] },
     }));
     setPortInput('');
+  };
+
+  const handleAddIp = () => {
+    const value = ipInput.trim(); const parts = value.split('.');
+    const valid = parts.length === 4 && parts.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255);
+    if (!valid) { onNotify('أدخل عنوان IPv4 صحيحًا مثل 192.168.1.1.'); return; }
+    const normalized = parts.map((part) => String(Number(part))).join('.');
+    if ((policy.vpn.blockedIps || []).includes(normalized)) { onNotify('عنوان IP محظور بالفعل.'); return; }
+    onUpdatePolicy((prev) => ({ ...prev, vpn: { ...prev.vpn, blockedIps: [...(prev.vpn.blockedIps || []), normalized] } }), { type: 'policy_change', target: 'vpn.blockedIps', detail: 'إضافة عنوان IP إلى قائمة الحظر.' }); setIpInput('');
   };
 
   const handleAddIface = () => {
@@ -108,6 +118,13 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
           كل خيار هنا يُترجم مباشرةً إلى قواعد <span className="font-mono-ltr">Windows Defender Firewall</span> وسياسات <span className="font-mono-ltr">Registry</span> وخدمة <span className="font-mono-ltr">hisn-daemon.ps1</span> داخل المثبّت.
         </p>
       </div>
+
+      <section className="rounded-xl border border-[#E2E6EC] dark:border-[#223047] bg-white dark:bg-[#121B29] p-6">
+        <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">حظر عناوين IP محددة</h2>
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">حظر الاتصالات الصادرة من الجهاز إلى العناوين المحددة عبر Windows Defender Firewall.</p>
+        <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للحظر</button></div>
+        <div className="mt-3 flex flex-wrap gap-2">{(policy.vpn.blockedIps || []).map((ip) => <span key={ip} dir="ltr" className="inline-flex items-center gap-2 rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-1.5 text-xs font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]">{ip}<button type="button" onClick={() => onUpdatePolicy((prev) => ({ ...prev, vpn: { ...prev.vpn, blockedIps: (prev.vpn.blockedIps || []).filter((x) => x !== ip) } }), { type: "policy_change", target: "vpn.blockedIps", detail: "إزالة عنوان IP من قائمة الحظر." })} className="text-red-600 dark:text-red-400 cursor-pointer">×</button></span>)}{(policy.vpn.blockedIps || []).length === 0 && <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">لا توجد عناوين IP محظورة حاليًا.</p>}</div>
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="rounded-xl border border-[#E2E6EC] dark:border-[#223047] bg-white dark:bg-[#121B29] p-6">
