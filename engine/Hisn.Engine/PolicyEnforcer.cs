@@ -218,7 +218,6 @@ public sealed class PolicyEnforcer
 
             var desired = clean + Environment.NewLine;
             if (!string.Equals(current, desired, StringComparison.Ordinal))
-                if (!string.Equals(current, desired, StringComparison.Ordinal))
                 {
                     File.WriteAllText(hostsPath, desired, new UTF8Encoding(false));
                     _ = DnsFlushResolverCache();
