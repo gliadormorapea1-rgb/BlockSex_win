@@ -87,6 +87,7 @@ export interface VpnConfig {
   familyDnsEnabled: boolean;
   extraBlockedPorts: number[];
   blockedInterfaces: string[];
+  blockedIps: string[];
 }
 
 export interface TamperConfig {
