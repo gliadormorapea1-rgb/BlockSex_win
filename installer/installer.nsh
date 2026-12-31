@@ -1,3 +1,10 @@
+!macro customInit
+  ; Stop the previous service before NSIS replaces its executable files.
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" stop HisnWindowsEngine'
+  Pop $0
+  Sleep 3000
+!macroend
+
 !macro customInstall
   DetailPrint "Checking the shared .NET Desktop Runtime..."
 
@@ -82,3 +89,12 @@
   nsExec::ExecToLog '"$SYSDIR\sc.exe" delete HisnWindowsEngine'
   Pop $0
 !macroend
+
+; If setup is cancelled, or uninstall is cancelled before service removal,
+; restore the installed service instead of leaving protection stopped.
+Function .onGUIEnd
+  IfFileExists "$INSTDIR\resources\engine\Hisn.Engine.exe" 0 hisn_gui_end
+  nsExec::ExecToLog '"$SYSDIR\sc.exe" start HisnWindowsEngine'
+  Pop $0
+hisn_gui_end:
+FunctionEnd
