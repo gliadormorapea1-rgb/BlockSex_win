@@ -175,7 +175,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             else
             {
                 var clearResult = _policyEnforcer.Clear();
-                _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
+                _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
             }
