@@ -58,6 +58,15 @@ ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
   catch (error) { return { ok: false, valid: false, error: error.message }; }
 });
 
+ipcMain.handle("hisn-engine:change-password", async (_event, currentPassword, newPassword) => {
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string" ||
+      currentPassword.length > 256 || newPassword.length > 256) {
+    return { ok: false, error: "بيانات كلمة المرور غير صالحة." };
+  }
+  try { return await callProtectionEngine({ command: "changePassword", currentPassword, newPassword }); }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+
 ipcMain.handle("hisn-engine:refresh-session", async (_event, sessionToken) => {
   if (typeof sessionToken !== "string") return { ok: false, error: "جلسة المشرف غير صالحة." };
   try { return await callProtectionEngine({ command: "refreshSession", sessionToken }); }
