@@ -32,12 +32,18 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 }
 
                 BackupValueIfNeeded(key, "ForceYouTubeRestrict");
+                BackupValueIfNeeded(key, "ForceGoogleSafeSearch");
                 BackupValueIfNeeded(key, "DnsOverHttpsMode");
                 BackupValueIfNeeded(key, "URLBlocklist");
+
+                // Chromium enterprise policies: strict YouTube Restricted Mode
+                // and forced Google SafeSearch. These are defense-in-depth
+                // controls for managed Chrome/Edge, not universal content filters.
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
+                key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
                 key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
                 ApplyUrlBlocklist(key);
-                logger.LogInformation("Enforced managed YouTube, DNS and URL policies for {Browser}.", browser.Name);
+                logger.LogInformation("Enforced managed YouTube, Google SafeSearch, DNS and URL policies for {Browser}.", browser.Name);
             }
             catch (Exception ex)
             {
@@ -56,6 +62,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 using var key = Registry.LocalMachine.OpenSubKey(browser.RegistryPath, writable: true);
                 if (key is null) continue;
                 RestoreValue(key, "ForceYouTubeRestrict");
+                RestoreValue(key, "ForceGoogleSafeSearch");
                 RestoreValue(key, "DnsOverHttpsMode");
                 RestoreValue(key, "URLBlocklist");
             }
