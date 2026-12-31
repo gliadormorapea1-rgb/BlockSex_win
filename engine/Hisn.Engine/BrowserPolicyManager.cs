@@ -26,7 +26,10 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 // 2 = Strict Restricted Mode. This is a managed browser policy,
                 // not a content-classification guarantee for every video.
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
-                logger.LogInformation("Enforced strict YouTube Restricted Mode for {Browser}.", browser.Name);
+                key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
+                key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
+                key.SetValue("ForceBingSafeSearch", 1, RegistryValueKind.DWord);
+                logger.LogInformation("Enforced YouTube Restricted Mode, browser DoH-off, and SafeSearch for {Browser}.", browser.Name);
             }
             catch (Exception ex)
             {
