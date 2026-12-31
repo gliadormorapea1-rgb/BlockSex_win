@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Download,
-  MonitorDown,
   FileText,
   LayoutDashboard,
   Moon,
@@ -19,8 +17,6 @@ import { RulesView } from './components/RulesView';
 import { SecurityExportView } from './components/SecurityExportView';
 import { DEFAULT_POLICY, INITIAL_LOGS } from './data/defaultPolicy';
 import type { HisnPolicy, LogEvent, LogSeverity, LogType, NavTab } from './types/policy';
-import { downloadTextFile } from './utils/crypto';
-import { generateInstallerScript } from './utils/installerGenerator';
 
 const POLICY_STORAGE_KEY = 'hisn_windows_policy_v1';
 const LOGS_STORAGE_KEY = 'hisn_windows_logs_v1';
@@ -66,11 +62,6 @@ function loadSavedLogs(): LogEvent[] {
   }
 }
 
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-};
-
 export default function App() {
   const [tab, setTab] = useState<NavTab>('overview');
   const [policy, setPolicy] = useState<HisnPolicy>(loadSavedPolicy);
@@ -83,36 +74,7 @@ export default function App() {
     }
   });
   const [toast, setToast] = useState<string>('');
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; error?: string }>({ ok: false, service: 'checking' });
-
-  useEffect(() => {
-    const onBeforeInstall = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
-    };
-    window.addEventListener('beforeinstallprompt', onBeforeInstall);
-    const onInstalled = () => {
-      setInstallPrompt(null);
-      setToast('تم تثبيت حصن ويندوز كتطبيق على الكمبيوتر.');
-    };
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  const handleInstallApp = useCallback(async () => {
-    if (!installPrompt) {
-      setToast('للتثبيت: افتح الموقع من Chrome أو Edge على Windows، ثم اختر أيقونة التثبيت بجوار شريط العنوان أو من القائمة ← تثبيت حصن ويندوز. يلزم فتح التطبيق عبر HTTPS.');
-      return;
-    }
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    setInstallPrompt(null);
-    if (choice.outcome === 'accepted') setToast('تم قبول تثبيت التطبيق.');
-  }, [installPrompt]);
 
   useEffect(() => {
     let active = true;
@@ -194,24 +156,6 @@ export default function App() {
     },
     []
   );
-
-  const handleDownloadInstaller = useCallback(() => {
-    const script = generateInstallerScript(policy);
-    downloadTextFile('install-hisn-windows.ps1', script, 'text/plain;charset=utf-8');
-    setLogs((prev) => [
-      {
-        id: `log-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        type: 'policy_change',
-        target: 'install-hisn-windows.ps1',
-        detail: `توليد وتحميل مثبّت Windows 10 (${policy.sites.filter((s) => s.enabled).length} موقع، ${policy.apps.filter((a) => a.enabled).length} تطبيق).`,
-        layer: 'Installer Generator',
-        severity: 'info',
-      },
-      ...prev,
-    ]);
-    notify('تم تحميل install-hisn-windows.ps1 — شغّله كمسؤول (PowerShell Run as Administrator).');
-  }, [policy, notify]);
 
   const handleResetPolicy = useCallback(() => {
     const fresh: HisnPolicy = { ...DEFAULT_POLICY, updatedAt: new Date().toISOString() };
@@ -304,22 +248,6 @@ export default function App() {
             <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
           </span>
-          <button
-            type="button"
-            onClick={handleInstallApp}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#2B5091] dark:border-[#5B8AD6] px-3 py-2 text-xs sm:text-sm font-medium text-[#2B5091] dark:text-[#8FB4F0] hover:bg-[#2B5091]/5 dark:hover:bg-[#5B8AD6]/10 transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <MonitorDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>تثبيت التطبيق</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadInstaller}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs sm:text-sm font-medium text-white dark:text-[#0B111B] hover:bg-[#223F73] dark:hover:bg-[#739EE0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>مثبّت الحماية</span>
-          </button>
           </div>
         </header>
 
@@ -345,7 +273,6 @@ export default function App() {
               policy={policy}
               logs={logs}
               onNavigate={setTab}
-              onDownloadInstaller={handleDownloadInstaller}
               onUpdateProfileName={(name) =>
                 updatePolicy((prev) => ({ ...prev, profileName: name }))
               }
