@@ -59,7 +59,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "requestedExecutionLevel": "requireAdministrator"
     },
     "nsis": {
       "oneClick": false,
@@ -69,7 +70,6 @@
       "createStartMenuShortcut": true,
       "shortcutName": "حصن ويندوز",
       "allowElevation": true,
-      "requestedExecutionLevel": "requireAdministrator",
       "include": "installer/installer.nsh"
     },
     "artifactName": "${productName}-${version}-setup.${ext}",
