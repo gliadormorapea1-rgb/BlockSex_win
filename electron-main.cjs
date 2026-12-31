@@ -58,15 +58,15 @@ ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
   catch (error) { return { ok: false, valid: false, error: error.message }; }
 });
 
-ipcMain.handle("hisn-engine:block-ip", async (_event, ip, password) => {
+ipcMain.handle("hisn-engine:block-ip", async (_event, ip, password, sessionToken) => {
   if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
-  try { return await callProtectionEngine({ command: "blockIp", ip, password }); }
+  try { return await callProtectionEngine({ command: "blockIp", ip, password, sessionToken }); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
 ipcMain.handle("hisn-engine:unblock-ip", async (_event, ip, password) => {
   if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
-  try { return await callProtectionEngine({ command: "unblockIp", ip, password }); }
+  try { return await callProtectionEngine({ command: "unblockIp", ip, password, sessionToken }); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
