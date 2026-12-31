@@ -22,6 +22,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private bool _blockVpnExtensions;
     private bool _familyDnsEnabled;
     private bool _blockBrowserProxy;
+    private bool _blockDoh = true;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -61,7 +62,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy);
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -184,7 +185,9 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                     vpnPolicy.TryGetProperty("familyDnsEnabled", out var familyDns) && familyDns.ValueKind == JsonValueKind.True;
                 _blockBrowserProxy = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockBrowserVpnFlags", out var browserVpn) && browserVpn.ValueKind == JsonValueKind.True;
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy);
+                _blockDoh = vpnPolicy.ValueKind == JsonValueKind.Object &&
+                    vpnPolicy.TryGetProperty("blockDohDot", out var dohToggle) && dohToggle.ValueKind == JsonValueKind.True;
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
             }
             else
@@ -195,6 +198,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _blockVpnExtensions = false;
                 _familyDnsEnabled = false;
                 _blockBrowserProxy = false;
+                _blockDoh = true;
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
