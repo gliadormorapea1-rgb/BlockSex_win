@@ -49,7 +49,7 @@
   DetailPrint "Verifying administrator password before uninstall..."
   ExecWait '"$INSTDIR\resources\uninstall\Hisn.UninstallGuard.exe"' $0
   StrCmp $0 "0" uninstall_authorized
-    MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة حصن ويندوز."
+    MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة Hisn Windows."
     Abort
   uninstall_authorized:
 
