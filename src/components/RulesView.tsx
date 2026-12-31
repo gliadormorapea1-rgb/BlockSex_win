@@ -248,7 +248,7 @@ export function RulesView({ policy, onUpdatePolicy, onNotify }: RulesViewProps) 
             إدارة المواقع والتطبيقات المحظورة
           </h1>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">
-            تُطبَّق هذه القواعد في <span className="font-mono-ltr">drivers\etc\hosts</span> وسياسات المتصفحات وحارس عمليات Windows عند التثبيت.
+            يطبّق محرك Windows قواعد الحظر الدائم عبر hosts وسياسات Chrome/Edge ومراقبة العمليات. أوضاع الجدولة والحد اليومي ليست مفعّلة في المحرك بعد.
           </p>
         </div>
 
