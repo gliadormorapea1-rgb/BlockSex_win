@@ -74,7 +74,7 @@ export default function App() {
     }
   });
   const [toast, setToast] = useState<string>('');
-  const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; administratorPasswordConfigured?: boolean; error?: string }>({ ok: false, service: 'checking' });
+  const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; administratorPasswordConfigured?: boolean; monitor?: { intervalSeconds: number; lastCheckUtc?: string | null; state: string; details: string; checks?: Record<string, string>; logPath?: string }; error?: string }>({ ok: false, service: 'checking' });
   const [engineEverConnected, setEngineEverConnected] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
@@ -328,11 +328,11 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
           <span
             role="status"
-            title={engineStatus.ok ? `محرك الحماية يعمل — الإصدار ${engineStatus.engineVersion || 'غير معروف'}` : (engineStatus.error || 'محرك الحماية غير متصل')}
+            title={engineStatus.ok ? `محرك الحماية يعمل — الإصدار ${engineStatus.engineVersion || 'غير معروف'}\nالمراقبة: ${engineStatus.monitor?.details || 'بانتظار أول فحص'}\n${Object.entries(engineStatus.monitor?.checks || {}).map(([key, value]) => key + ': ' + value).join('\n')}\nالسجل: ${engineStatus.monitor?.logPath || 'غير متاح'}` : (engineStatus.error || 'محرك الحماية غير متصل')}
             className={`hidden md:inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${engineStatus.ok ? 'border-emerald-300 text-emerald-700 dark:border-emerald-900 dark:text-emerald-300' : 'border-amber-300 text-amber-700 dark:border-amber-900 dark:text-amber-300'}`}
           >
             <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
+            {engineStatus.ok ? (engineStatus.monitor?.state === 'degraded' ? 'الحماية تحتاج مراجعة' : engineStatus.monitor?.state === 'healthy' ? 'المحرك محمي' : 'المحرك متصل') : 'المحرك غير متصل'}
           </span>
             {window.hisnEngine && authenticated && <button type="button" onClick={() => { setAuthenticated(false); setAdminSessionToken(null); }} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
           </div>
