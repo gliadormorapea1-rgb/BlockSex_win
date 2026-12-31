@@ -15,7 +15,7 @@ export function SecurityExportView({ policy, engineConnected, engineVersion }: S
       <div>
         <h1 className="text-xl font-bold text-[#0F172A] dark:text-[#F1F5F9]">أمان المشرف وحالة المحرك</h1>
         <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">
-          هذه الصفحة تعرض حالة التنفيذ الفعلية، ولا تنشئ ملفات تثبيت أو أوامر PowerShell منفصلة.
+          هذه الصفحة تعرض اتصال المحرك وحالة التطوير، ولا تنشئ ملفات تثبيت أو أوامر PowerShell منفصلة.
         </p>
       </div>
 
@@ -52,8 +52,8 @@ export function SecurityExportView({ policy, engineConnected, engineVersion }: S
         <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">نموذج حماية المسؤول</h2>
         <ul className="mt-3 list-disc space-y-2 ps-5 text-xs leading-6 text-[#475569] dark:text-[#CBD5E1]">
           <li>لن نعتمد على كلمة مرور محفوظة في localStorage لمنح صلاحيات Windows.</li>
-          <li>سيتم نقل التحقق إلى الخدمة مع تخزين محمي باستخدام Windows DPAPI وصلاحيات ملفات مقيدة.</li>
-          <li>الحسابات العادية لن تتمكن من إيقاف خدمة الحماية أو تغيير إعداداتها الإدارية.</li>
+          <li>سيُنقل التحقق إلى الخدمة مع تخزين محمي باستخدام Windows DPAPI وصلاحيات ملفات مقيدة.</li>
+          <li>الهدف هو منع الحسابات العادية من إيقاف خدمة الحماية أو تغيير إعداداتها الإدارية.</li>
           <li>سيظل هناك مسار استرداد وإزالة موثوق يتطلب موافقة مسؤول الجهاز؛ لا يمكن ضمان منع مالك الجهاز أو مسؤول Windows من الإزالة المطلقة.</li>
         </ul>
       </section>
