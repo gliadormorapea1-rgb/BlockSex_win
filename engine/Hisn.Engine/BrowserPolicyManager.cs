@@ -33,10 +33,8 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
 
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
                 key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
-                key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
-                key.SetValue("ForceBingSafeSearch", 1, RegistryValueKind.DWord);
                 ApplyUrlBlocklist(key);
-                logger.LogInformation("Enforced managed YouTube, DNS, SafeSearch and URL policies for {Browser}.", browser.Name);
+                logger.LogInformation("Enforced managed YouTube, DNS and URL policies for {Browser}.", browser.Name);
             }
             catch (Exception ex)
             {
