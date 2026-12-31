@@ -58,6 +58,12 @@ ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
   catch (error) { return { ok: false, valid: false, error: error.message }; }
 });
 
+ipcMain.handle("hisn-engine:refresh-session", async (_event, sessionToken) => {
+  if (typeof sessionToken !== "string") return { ok: false, error: "جلسة المشرف غير صالحة." };
+  try { return await callProtectionEngine({ command: "refreshSession", sessionToken }); }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+
 ipcMain.handle("hisn-engine:apply-policy", async (_event, policy, sessionToken) => {
   if (!policy || typeof policy !== "object" || typeof sessionToken !== "string") return { ok: false, error: "بيانات السياسة غير صالحة." };
   try { return await callProtectionEngine({ command: "applyPolicy", sites: policy.sites, apps: policy.apps, vpn: policy.vpn, sessionToken }); }
