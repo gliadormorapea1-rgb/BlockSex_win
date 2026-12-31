@@ -7,16 +7,15 @@ The Windows desktop application has one user-facing installer and one Windows se
 - **Desktop UI:** Electron + React.
 - **Protection service:** .NET 8 Windows Worker Service named `HisnWindowsEngine`, running as LocalSystem after an elevated machine-wide installation.
 - **Local IPC:** `HisnWindows.Control` named pipe. The service accepts multiple pipe clients, while serializing command execution to keep policy mutations ordered. The desktop client retries transient pipe-startup and busy-pipe failures.
-- **Uninstall authorization:** a small WinForms helper. It uses the same installed .NET Desktop Runtime as the service rather than carrying a second self-contained runtime.
+- **Uninstall authorization:** a WinForms mode inside the same engine executable (`Hisn.Engine.exe --authorize-uninstall`); there is no second helper executable.
 - **Persistent state:** `%ProgramData%\HisnWindows`; application upgrades must preserve this directory.
 
 ## Build and publish
 
-Both .NET components are framework-dependent single-file apphosts. The installer checks for .NET 8 Desktop Runtime x64 and downloads the official Microsoft installer only when needed. The downloaded installer signature is verified before execution.
+The engine is a framework-dependent single-file apphost. The installer checks for .NET 8 Desktop Runtime x64 and downloads the official Microsoft installer only when needed. The downloaded installer signature is verified before execution.
 
 ```powershell
 dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
-dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
 ```
 
 ## Implemented service responsibilities
