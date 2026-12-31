@@ -227,7 +227,7 @@ export default function App() {
     {showAuthGate && (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B111B] p-5" dir="rtl">
         <form onSubmit={(event) => { event.preventDefault(); void submitAdministratorPassword(); }} className="w-full max-w-md rounded-2xl border border-[#223047] bg-[#121B29] p-7 text-[#F1F5F9] shadow-2xl">
-          <div className="mb-6"><h1 className="text-xl font-bold">حصن ويندوز</h1><p className="mt-1 text-xs text-[#94A3B8]">حماية إعدادات المشرف</p></div>
+          <div className="mb-6"><h1 className="text-xl font-bold">Hisn Windows</h1><p className="mt-1 text-xs text-[#94A3B8]">حماية إعدادات المشرف</p></div>
           {!engineStatus.ok ? <div className="space-y-3"><p className="text-sm leading-7 text-[#CBD5E1]">خدمة الحماية غير متصلة. لن نفتح البرنامج قبل اتصال المحرك.</p><p className="text-xs text-amber-300">{engineStatus.error || 'جارٍ الاتصال بالخدمة...'}</p><button type="button" onClick={() => void window.hisnEngine?.getStatus().then((s) => { setEngineStatus(s); setAuthConfigured(Boolean(s.administratorPasswordConfigured)); })} className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white">إعادة المحاولة</button></div> : authConfigured === null ? <p className="text-sm text-[#CBD5E1]">جارٍ تجهيز التحقق...</p> : <>
             <h2 className="mb-2 text-base font-semibold">{authConfigured ? 'أدخل كلمة مرور المشرف' : 'إنشاء كلمة مرور المشرف'}</h2>
             <p className="mb-5 text-xs leading-6 text-[#94A3B8]">{authConfigured ? 'يتم التحقق داخل خدمة Windows. لا تُحفظ كلمة المرور في المتصفح.' : 'اختر كلمة مرور لا تقل عن 10 أحرف. سيتم حفظ مُتحقق مشفر داخل Windows DPAPI.'}</p>
@@ -245,7 +245,7 @@ export default function App() {
       <aside className="bg-white dark:bg-[#121B29] border-b lg:border-b-0 lg:border-e border-[#E2E6EC] dark:border-[#223047] flex flex-col lg:sticky lg:top-0 lg:h-screen">
         <div className="h-16 px-5 border-b border-[#E2E6EC] dark:border-[#223047] flex items-center justify-between gap-3 shrink-0">
           <span className="text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
-            حصن ويندوز
+            Hisn Windows
           </span>
           <button
             type="button"
@@ -295,7 +295,7 @@ export default function App() {
       <div className="flex flex-col min-w-0">
         <header className="h-16 bg-white dark:bg-[#121B29] border-b border-[#E2E6EC] dark:border-[#223047] px-5 lg:px-7 flex items-center justify-between gap-4 sticky top-0 z-20 shrink-0">
           <div className="text-sm text-[#64748B] dark:text-[#94A3B8] truncate">
-            <span>حصن ويندوز</span>
+            <span>Hisn Windows</span>
             <span className="mx-2" aria-hidden="true">/</span>
             <strong className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
               {activeNavLabel}
