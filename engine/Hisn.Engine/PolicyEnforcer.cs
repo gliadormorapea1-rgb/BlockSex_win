@@ -227,7 +227,7 @@ public sealed class PolicyEnforcer
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
-            logger.LogError(ex, "Unable to load protected policy state; starting with no managed rules.");
+            _logger.LogError(ex, "Unable to load protected policy state; starting with no managed rules.");
             _blockedDomains = [];
             _blockedExecutables = [];
         }
