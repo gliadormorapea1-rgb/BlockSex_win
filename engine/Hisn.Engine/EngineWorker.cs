@@ -29,6 +29,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private DateTimeOffset? _lastMonitorCheckUtc;
     private string _monitorState = "starting";
     private string _monitorDetails = "Protection monitor is starting.";
+    private string _monitorChecksJson = "{}";
     private JsonElement _vpnPolicy;
     private bool _hasPersistedSettings;
     private bool _allowlistMode;
@@ -233,6 +234,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             _lastMonitorCheckUtc = timestamp;
             _monitorState = state;
             _monitorDetails = details;
+            _monitorChecksJson = JsonSerializer.Serialize(checks);
         }
 
         try
@@ -269,6 +271,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 lastCheckUtc = _lastMonitorCheckUtc,
                 state = _monitorState,
                 details = _monitorDetails,
+                checks = JsonSerializer.Deserialize<JsonElement>(_monitorChecksJson),
                 logPath = _monitorLogPath
             };
         }
