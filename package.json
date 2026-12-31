@@ -40,7 +40,7 @@
   "main": "electron-main.cjs",
   "build": {
     "appId": "com.hisnwindows.desktop",
-    "productName": "حصن ويندوز",
+    "productName": "Hisn Windows",
     "directories": {
       "output": "release"
     },
@@ -52,6 +52,7 @@
     ],
     "asar": true,
     "win": {
+      "executableName": "HisnWindows",
       "target": [
         {
           "target": "nsis",
@@ -68,11 +69,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "حصن ويندوز",
+      "shortcutName": "Hisn Windows",
       "allowElevation": true,
       "include": "installer/installer.nsh"
     },
-    "artifactName": "${productName}-${version}-setup.${ext}",
+    "artifactName": "HisnWindows-${version}-setup.${ext}",
     "extraResources": [
       {
         "from": "engine/publish",
