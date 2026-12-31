@@ -155,6 +155,11 @@ public sealed class PolicyEnforcer
         {
             _blockedDomains = [];
             _blockedExecutables = [];
+            _siteRules = default;
+            _appRules = default;
+            _schedules = default;
+            _exceptions = default;
+            _enforceDomains = false;
             SavePolicy();
             ApplyHostsFile();
         }
