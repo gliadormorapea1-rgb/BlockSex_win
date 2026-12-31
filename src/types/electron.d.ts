@@ -10,6 +10,7 @@ declare global {
         administratorPasswordConfigured?: boolean;
         youtubeRestrictedMode?: string;
         managedBrowsers?: string[];
+        monitor?: { intervalSeconds: number; lastCheckUtc?: string | null; state: string; details: string; checks?: Record<string, string>; logPath?: string };
         error?: string;
       }>;
       setPassword: (password: string) => Promise<{ ok: boolean; configured?: boolean; sessionToken?: string; error?: string }>;
