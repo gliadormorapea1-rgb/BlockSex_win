@@ -135,6 +135,16 @@ export default function App() {
 
   useEffect(() => {
     if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
+    const timer = window.setInterval(() => {
+      void window.hisnEngine?.refreshSession(adminSessionToken).then((result) => {
+        if (!result.ok) { setAuthenticated(false); setAdminSessionToken(null); setAuthError(result.error || 'انتهت جلسة المشرف.'); }
+      });
+    }, 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [authenticated, adminSessionToken]);
+
+  useEffect(() => {
+    if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
     let active = true;
     void window.hisnEngine.applyPolicy({ sites: policy.sites, apps: policy.apps, vpn: policy.vpn }, adminSessionToken)
       .then((result) => {
