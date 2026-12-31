@@ -146,10 +146,10 @@ public sealed class PolicyEnforcer
             ok = true,
             blockedDomains = _blockedDomains.Length,
             blockedExecutables = _blockedExecutables.Length,
-            appliedModes = new[] { "always", "schedule", "budget-ui-counter" },
+            appliedModes = new[] { "always", "schedule", "app-runtime-budget", "site-budget-ui-counter" },
             activeSchedule = scheduleActive,
             temporaryExceptions = _exceptions.ValueKind == JsonValueKind.Array ? _exceptions.GetArrayLength() : 0,
-            limitations = new[] { "App budgets currently use the configured usedTodayMinutes counter; real process-runtime metering is not yet implemented.", "Site budgets use the configured usedTodayMinutes counter because browser domain time requires browser telemetry.", "Hosts-file domain blocks can be bypassed by VPN, encrypted DNS, or direct IP access." }
+            limitations = new[] { "App budgets are metered from matching running Windows processes and persisted per local calendar day.", "Site budgets use the configured usedTodayMinutes counter because browser domain time requires browser telemetry.", "Hosts-file domain blocks can be bypassed by VPN, encrypted DNS, or direct IP access." }
         };
     }
 
