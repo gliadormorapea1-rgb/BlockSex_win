@@ -68,12 +68,12 @@ internal static class UninstallAuthorization
                     dnsResult.ValueKind == JsonValueKind.Object &&
                     dnsResult.TryGetProperty("message", out var dnsMessage) &&
                     !string.IsNullOrWhiteSpace(dnsMessage.GetString()))
-                    detail += "\\n" + dnsMessage.GetString();
+                    detail += "\n" + dnsMessage.GetString();
 
                 var choice = MessageBox.Show(
-                    "تم قبول كلمة المرور بنجاح، لكن حدثت مشكلة أثناء تنظيف بعض إعدادات الحماية.\\n\\n" +
+                    "تم قبول كلمة المرور بنجاح، لكن حدثت مشكلة أثناء تنظيف بعض إعدادات الحماية.\n\n" +
                     detail +
-                    "\\n\\nيمكنك إلغاء الإزالة للمحاولة لاحقًا، أو المتابعة مع الاحتفاظ بنسخة إعدادات DNS الاحتياطية في ProgramData\\\\HisnWindows\\\\Policy.",
+                    "\n\nيمكنك إلغاء الإزالة للمحاولة لاحقًا، أو المتابعة مع الاحتفاظ بنسخة إعدادات DNS الاحتياطية في ProgramData\\\\HisnWindows\\\\Policy.",
                     "Hisn Windows - تنبيه قبل الإزالة",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning,
