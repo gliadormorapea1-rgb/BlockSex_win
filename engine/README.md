@@ -6,7 +6,7 @@ The Windows desktop application has one user-facing installer and one Windows se
 
 - **Desktop UI:** Electron + React.
 - **Protection service:** .NET 8 Windows Worker Service named `HisnWindowsEngine`, running as LocalSystem after an elevated machine-wide installation.
-- **Local IPC:** `HisnWindows.Control` named pipe. The service accepts multiple pipe clients, while serializing command execution to keep policy mutations ordered. The desktop client retries transient pipe-startup and busy-pipe failures.
+- **Local IPC:** `HisnWindows.Control` named pipe. The service accepts multiple pipe clients and serializes command execution so policy mutations remain ordered. The desktop client retries transient pipe-startup and busy-pipe failures.
 - **Uninstall authorization:** a WinForms mode inside the same engine executable (`Hisn.Engine.exe --authorize-uninstall`); there is no second helper executable.
 - **Persistent state:** `%ProgramData%\HisnWindows`; application upgrades must preserve this directory.
 
