@@ -204,7 +204,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 var familyDnsResult = await _familyDns.ApplyAsync(false, ct);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { clearResult, familyDns = familyDnsResult }));
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, message = clearResult.message, familyDns = familyDnsResult }));
             }
             return;
         }
