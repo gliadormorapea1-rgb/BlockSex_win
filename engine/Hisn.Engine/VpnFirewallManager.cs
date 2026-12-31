@@ -87,6 +87,11 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
         };
     }
 
+    public async Task ClearAsync(CancellationToken ct)
+    {
+        await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", "group=HisnWindows VPN Guard"], ct);
+    }
+
     private async Task AddIpRuleAsync(string ip, CancellationToken ct)
     {
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ip)))[..16];
