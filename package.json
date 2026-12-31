@@ -80,6 +80,13 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "engine/uninstall-publish",
+        "to": "uninstall",
+        "filter": [
+          "**/*"
+        ]
       }
     ]
   }
