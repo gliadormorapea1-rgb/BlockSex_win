@@ -243,6 +243,7 @@ export const DEFAULT_POLICY: HisnPolicy = {
     familyDnsEnabled: false,
     extraBlockedPorts: [8080, 1080, 3128],
     blockedInterfaces: ['tun', 'tap', 'wg', 'ppp', 'proton', 'nordlynx', 'mullvad', 'wintun', 'warp'],
+    blockedIps: [],
   },
   tamper: {
     immutableConfigs: true,
