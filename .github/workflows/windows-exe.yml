@@ -37,12 +37,29 @@ jobs:
         run: dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
       - name: Publish uninstall guard
         run: dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
+      - name: Verify framework-dependent publish outputs
+        shell: pwsh
+        run: |
+          $required = @(
+            "engine/publish/Hisn.Engine.exe",
+            "engine/publish/Hisn.Engine.runtimeconfig.json",
+            "engine/uninstall-publish/Hisn.UninstallGuard.exe",
+            "engine/uninstall-publish/Hisn.UninstallGuard.runtimeconfig.json",
+            "installer/install-runtime.ps1"
+          )
+          foreach ($path in $required) {
+            if (!(Test-Path $path)) { throw "Required packaged file is missing: $path" }
+          }
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
         run: npm run lint
       - name: Build installer
         run: npm run desktop:dist
+      - name: Report installer size
+        shell: pwsh
+        run: |
+          Get-ChildItem release/*.exe | Select-Object Name, @{Name="SizeMB";Expression={[math]::Round($_.Length / 1MB, 2)}} | Format-Table -AutoSize
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
