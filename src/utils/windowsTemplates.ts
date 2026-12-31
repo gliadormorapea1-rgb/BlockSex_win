@@ -244,6 +244,9 @@ function Apply-HisnHostsAndDns {
     }
   }
   $enabledDomains = $enabledDomains | Sort-Object
+  # In allowlist mode, browser URL policies enforce the default-deny rule.
+  # Do not also sinkhole explicitly allowed domains through hosts.
+  if ($Policy.allowlistMode) { $enabledDomains = @() }
 
   $lines += ""
   $lines += "# --- BEGIN HISN WINDOWS BLOCKLIST ---"
@@ -500,17 +503,20 @@ function Test-ScheduleActive {
   param($Policy)
   $now = Get-Date
   $dayIdx = [int]$now.DayOfWeek # Sunday=0 .. Saturday=6
+  $previousDayIdx = ($dayIdx + 6) % 7
   $nowMins = $now.Hour * 60 + $now.Minute
   foreach ($slot in $Policy.schedules) {
     if (-not $slot.enabled -or $slot.mode -eq "break") { continue }
-    if ($slot.days -notcontains $dayIdx) { continue }
     try {
       $sp = ([string]$slot.startTime).Split(":")
       $ep = ([string]$slot.endTime).Split(":")
       $start = [int]$sp[0] * 60 + [int]$sp[1]
       $end = [int]$ep[0] * 60 + [int]$ep[1]
-      if (($start -le $end -and $nowMins -ge $start -and $nowMins -le $end) -or ($start -gt $end -and ($nowMins -ge $start -or $nowMins -le $end))) {
-        return $true
+      if ($start -le $end) {
+        if (($slot.days -contains $dayIdx) -and $nowMins -ge $start -and $nowMins -le $end) { return $true }
+      } else {
+        # Overnight slot: before end time belongs to the previous day's slot.
+        if ((($slot.days -contains $dayIdx) -and $nowMins -ge $start) -or (($slot.days -contains $previousDayIdx) -and $nowMins -le $end)) { return $true }
       }
     } catch { }
   }
@@ -564,7 +570,7 @@ function Enforce-Apps {
       if ($mode -eq "always") {
         $shouldKill = $true
         $reason = "حظر دائم صارم للتطبيق"
-      } elseif ($mode -eq "schedule" -and ($SchedActive -or $escalated -or $hardActive -or $sleepActive -or $Policy.strictModeActive)) {
+      } elseif ($mode -eq "schedule" -and ($SchedActive -or $escalated -or $hardActive -or $sleepActive)) {
         $shouldKill = $true
         $reason = "محظور أثناء جدول التركيز / القفل الصارم"
       } elseif ($mode -eq "budget") {
