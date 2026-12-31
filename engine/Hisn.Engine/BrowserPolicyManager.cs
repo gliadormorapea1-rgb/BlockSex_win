@@ -10,6 +10,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
     private string[] _allowlistDomains = [];
     private bool _allowlistMode;
     private bool _blockVpnExtensions;
+    private bool _familyDnsEnabled;
     private static readonly string[] ChromeVpnExtensionIds =
     [
         "jplgfhpmjnbigmhklmmbgecoobifkmpa",
@@ -39,13 +40,14 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         SetPolicy(domains, false, [], false);
 
     public void SetPolicy(IEnumerable<string> blockedDomains, bool allowlistMode,
-        IEnumerable<string> allowlistDomains, bool blockVpnExtensions)
+        IEnumerable<string> allowlistDomains, bool blockVpnExtensions, bool familyDnsEnabled = false)
     {
         _blockedDomains = blockedDomains.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _allowlistMode = allowlistMode;
         _allowlistDomains = allowlistDomains.Select(NormalizeDomain).Where(x => x is not null)
             .Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _blockVpnExtensions = blockVpnExtensions;
+        _familyDnsEnabled = familyDnsEnabled;
         EnforceStrictYouTubeMode();
     }
 
@@ -58,12 +60,21 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 using var key = Registry.LocalMachine.CreateSubKey(browser.RegistryPath, writable: true);
                 if (key is null) continue;
                 foreach (var name in new[] { "ForceYouTubeRestrict", "ForceGoogleSafeSearch", "DnsOverHttpsMode",
-                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist" })
+                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates" })
                     BackupValueIfNeeded(key, name);
 
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
                 key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
-                key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
+                if (_familyDnsEnabled)
+                {
+                    key.SetValue("DnsOverHttpsMode", "secure", RegistryValueKind.String);
+                    key.SetValue("DnsOverHttpsTemplates", "https://family.cloudflare-dns.com/dns-query", RegistryValueKind.String);
+                }
+                else
+                {
+                    key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
+                    key.DeleteValue("DnsOverHttpsTemplates", false);
+                }
                 ApplyChromiumUrlPolicies(key);
                 ApplyChromiumExtensionPolicy(key);
                 logger.LogInformation("Enforced managed YouTube, SafeSearch, URL and extension policies for {Browser}.", browser.Name);
@@ -80,6 +91,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         _allowlistDomains = [];
         _allowlistMode = false;
         _blockVpnExtensions = false;
+        _familyDnsEnabled = false;
         foreach (var browser in ChromiumBrowsers)
         {
             try
@@ -87,7 +99,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 using var key = Registry.LocalMachine.OpenSubKey(browser.RegistryPath, writable: true);
                 if (key is null) continue;
                 foreach (var name in new[] { "ForceYouTubeRestrict", "ForceGoogleSafeSearch", "DnsOverHttpsMode",
-                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist" })
+                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates" })
                     RestoreValue(key, name);
             }
             catch (Exception ex) { logger.LogError(ex, "Failed to restore original browser policy for {Browser}.", browser.Name); }
@@ -145,6 +157,11 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
             using var key = Registry.LocalMachine.CreateSubKey(FirefoxPath, writable: true);
             if (key is null) return;
             BackupValueIfNeeded(key, "ExtensionSettings");
+            BackupValueIfNeeded(key, "DNSOverHTTPS");
+            if (_familyDnsEnabled)
+                key.SetValue("DNSOverHTTPS", JsonSerializer.Serialize(new { Enabled = true, ProviderURL = "https://family.cloudflare-dns.com/dns-query", Locked = true }), RegistryValueKind.String);
+            else
+                key.SetValue("DNSOverHTTPS", JsonSerializer.Serialize(new { Enabled = false, Locked = true }), RegistryValueKind.String);
             var settings = new Dictionary<string, object>();
             if (_blockVpnExtensions)
                 foreach (var id in FirefoxVpnExtensionIds)
