@@ -8,6 +8,59 @@ namespace Hisn.Engine;
 
 internal static class UninstallAuthorization
 {
+    public static int RunUpgrade()
+    {
+        ApplicationConfiguration.Initialize();
+        try
+        {
+            var credentialConfigured = HasConfiguredCredential();
+            JsonElement status;
+            try
+            {
+                status = SendStatusWithServiceRecovery();
+            }
+            catch (Exception) when (!credentialConfigured)
+            {
+                MessageBox.Show("لا توجد كلمة مرور مشرف مهيأة على هذا الجهاز. ستتم متابعة التحديث بصلاحيات مسؤول Windows.",
+                    "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 0;
+            }
+
+            if (status.ValueKind != JsonValueKind.Object ||
+                !status.TryGetProperty("administratorPasswordConfigured", out var configured) ||
+                !configured.GetBoolean())
+            {
+                if (credentialConfigured)
+                {
+                    MessageBox.Show("ملف كلمة المرور موجود لكن خدمة الحماية لا تؤكد حالته. أُوقف التحديث حفاظًا على الحماية.",
+                        "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return 4;
+                }
+                return 0;
+            }
+
+            using var dialog = new PasswordDialog(isUpgrade: true);
+            if (dialog.ShowDialog() != DialogResult.OK) return 2;
+            var password = dialog.Password;
+            dialog.ClearPassword();
+            var result = SendCommand(new { command = "verifyPassword", password });
+            password = string.Empty;
+            if (!result.TryGetProperty("valid", out var valid) || !valid.GetBoolean())
+            {
+                MessageBox.Show("كلمة مرور المشرف غير صحيحة، أو أن المحاولات متوقفة مؤقتًا. لم يتم تحديث البرنامج.",
+                    "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 3;
+            }
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("تعذر التحقق من كلمة المرور عبر خدمة الحماية. لم يتم تحديث Hisn Windows.\\n" + ex.Message,
+                "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 4;
+        }
+    }
+
     public static int Run()
     {
         ApplicationConfiguration.Initialize();
@@ -155,7 +208,7 @@ internal sealed class PasswordDialog : Form
 
     public PasswordDialog()
     {
-        Text = "تأكيد كلمة مرور المشرف";
+        Text = isUpgrade ? "تأكيد كلمة مرور المشرف للتحديث" : "تأكيد كلمة مرور المشرف";
         Width = 420;
         Height = 190;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -165,9 +218,9 @@ internal sealed class PasswordDialog : Form
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
 
-        var label = new Label { Text = "أدخل كلمة مرور Hisn Windows للسماح بإلغاء التثبيت:", Dock = DockStyle.Top, Height = 48, TextAlign = ContentAlignment.MiddleRight };
+        var label = new Label { Text = isUpgrade ? "أدخل كلمة مرور Hisn Windows للسماح بتحديث البرنامج:" : "أدخل كلمة مرور Hisn Windows للسماح بإلغاء التثبيت:", Dock = DockStyle.Top, Height = 48, TextAlign = ContentAlignment.MiddleRight };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.LeftToRight };
-        var confirm = new Button { Text = "تأكيد الإزالة", DialogResult = DialogResult.OK, Width = 110 };
+        var confirm = new Button { Text = isUpgrade ? "تأكيد التحديث" : "تأكيد الإزالة", DialogResult = DialogResult.OK, Width = 110 };
         var cancel = new Button { Text = "إلغاء", DialogResult = DialogResult.Cancel, Width = 90 };
         buttons.Controls.Add(confirm);
         buttons.Controls.Add(cancel);
