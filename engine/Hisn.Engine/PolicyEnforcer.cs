@@ -30,6 +30,8 @@ public sealed class PolicyEnforcer
     private string[] _blockedDomains = [];
     private string[] _blockedExecutables = [];
 
+    public string[] BlockedDomains { get { lock (_sync) return _blockedDomains.ToArray(); } }
+
     public PolicyEnforcer(ILogger<PolicyEnforcer> logger)
     {
         _logger = logger;
