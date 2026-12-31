@@ -46,15 +46,27 @@ ipcMain.handle("hisn-engine:status", async () => {
   catch (error) { return { ok: false, service: "unavailable", error: error.message }; }
 });
 
-ipcMain.handle("hisn-engine:block-ip", async (_event, ip) => {
-  if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
-  try { return await callProtectionEngine({ command: "blockIp", ip }); }
+ipcMain.handle("hisn-engine:set-password", async (_event, password) => {
+  if (typeof password !== "string" || password.length > 256) return { ok: false, error: "كلمة المرور غير صالحة." };
+  try { return await callProtectionEngine({ command: "setPassword", password }); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
-ipcMain.handle("hisn-engine:unblock-ip", async (_event, ip) => {
+ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
+  if (typeof password !== "string" || password.length > 256) return { ok: false, valid: false, error: "كلمة المرور غير صالحة." };
+  try { return await callProtectionEngine({ command: "verifyPassword", password }); }
+  catch (error) { return { ok: false, valid: false, error: error.message }; }
+});
+
+ipcMain.handle("hisn-engine:block-ip", async (_event, ip, password) => {
   if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
-  try { return await callProtectionEngine({ command: "unblockIp", ip }); }
+  try { return await callProtectionEngine({ command: "blockIp", ip, password }); }
+  catch (error) { return { ok: false, error: error.message }; }
+});
+
+ipcMain.handle("hisn-engine:unblock-ip", async (_event, ip, password) => {
+  if (typeof ip !== "string" || ip.length > 64) return { ok: false, error: "عنوان IP غير صالح." };
+  try { return await callProtectionEngine({ command: "unblockIp", ip, password }); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
