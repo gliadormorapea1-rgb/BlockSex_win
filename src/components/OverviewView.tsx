@@ -40,40 +40,40 @@ export function OverviewView({
 
   const layers = [
     {
-      title: 'مهمة الحارس الخلفية (Task Scheduler)',
-      desc: 'مراقبة عمليات .exe وملف hosts ومحولات الـ VPN كل ثانية بصلاحية SYSTEM',
+      title: 'المراقبة الخلفية (قيد التطوير)',
+      desc: 'اختيار سياسة محفوظ فقط؛ لم يتم ربط المراقبة بالخدمة بعد',
       enabled: policy.strictModeActive,
     },
     {
       title: 'جدار حماية Windows Defender Firewall',
-      desc: 'حظر منافذ OpenVPN و WireGuard و IPsec و DoT/DoH قبل مغادرة الجهاز',
+      desc: 'حظر IP الأساسي فقط موجود في المحرك؛ بقية قواعد VPN وDNS لم تُنفذ',
       enabled: policy.vpn.enforceWindowsFirewall,
     },
     {
       title: 'قاطع محولات النفق (NetAdapter Guard)',
-      desc: `تعطيل محولات ${policy.vpn.blockedInterfaces.slice(0, 4).join(' / ')} فور محاولة الاتصال`,
+      desc: `قائمة أسماء واجهات مطلوبة؛ مراقبتها وتعطيلها لم يُنفذا بعد`,
       enabled: policy.vpn.killTunnelInterfaces,
     },
     {
       title: 'سياسات المتصفحات (Registry & Firefox)',
-      desc: 'Chrome و Edge و Brave و Chromium و Firefox مع تعطيل DoH والتصفح الخفي',
+      desc: 'سياسات المتصفحات لم تُوصل إلى Windows بعد',
       enabled: policy.vpn.blockDohDot || policy.vpn.blockBrowserVpnFlags,
     },
     {
       title: 'حماية الملفات (icacls + ReadOnly)',
-      desc: 'منع تعديل أو حذف ملف hosts والسياسة والسكريبتات من قِبل المستخدمين أو المسؤولين',
+      desc: 'حماية الملفات بصلاحيات Windows لم تُنفذ بعد',
       enabled: policy.tamper.immutableConfigs,
     },
     {
-      title: 'منع إلغاء التثبيت المطلق (Anti-Uninstall)',
-      desc: 'رفض --uninstall، إخفاء زر الإزالة (NoRemove=1)، قفل Service DACL، وحارس مزدوج',
+      title: 'حماية الإزالة للحسابات العادية (قيد التطوير)',
+      desc: 'سيُستخدم مسار إزالة إداري موثوق؛ لا توجد حماية مطلقة ضد مالك الجهاز',
       enabled: policy.tamper.preventUninstall,
     },
     {
-      title: 'كلمة مرور المشرف (PBKDF2-SHA256)',
+      title: 'مصادقة المشرف على مستوى الخدمة',
       desc: policy.adminAuth.hasPassword
-        ? 'مضبوطة ومشفّرة داخل policy.json (120,000 دورة — متوافقة مع Rust و .NET)'
-        : 'غير مضبوطة بعد — يمكنك تعيينها قبل تحميل المثبّت',
+        ? 'بيانات كلمة المرور القديمة بالواجهة غير معتمدة؛ تخزين DPAPI والتحقق داخل الخدمة لم يُنفذا بعد'
+        : 'مصادقة الخدمة لم تُجهز بعد',
       enabled: policy.adminAuth.hasPassword,
     },
   ];
@@ -190,7 +190,7 @@ export function OverviewView({
                 طبقات الحماية المُضمَّنة في المثبّت
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-0.5">
-                تعكس إعدادات السياسة الحالية التي ستُطبَّق على Windows 10
+                تعكس الاختيارات المحفوظة فقط، وليست تأكيدًا على التنفيذ الفعلي
               </p>
             </div>
             <button
@@ -222,7 +222,7 @@ export function OverviewView({
                       : 'text-[#B45309] dark:text-[#FBBF24]'
                   }`}
                 >
-                  {layer.enabled ? 'مفعّلة' : 'اختيارية'}
+                  {layer.enabled ? 'مطلوبة' : 'غير مطلوبة'}
                 </span>
               </div>
             ))}
