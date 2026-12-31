@@ -16,23 +16,23 @@ type BooleanTamperKey = {
 }[keyof TamperConfig];
 
 const VPN_TOGGLES: Array<{ key: BooleanVpnKey; title: string; desc: string }> = [
-  { key: 'enforceWindowsFirewall', title: 'جدار حماية Windows Defender Firewall', desc: 'إسقاط حركة VPN و DoT/DoH قبل مغادرة الجهاز' },
-  { key: 'blockWireGuard', title: 'حظر WireGuard (UDP 51820)', desc: 'منع ProtonVPN و Mullvad و NordLynx' },
-  { key: 'blockOpenVpn', title: 'حظر OpenVPN (UDP/TCP 1194)', desc: 'إغلاق منافذ OpenVPN القياسية' },
-  { key: 'blockIpsec', title: 'حظر IPsec / IKEv2 (500, 4500)', desc: 'منع أنفاق IKEv2 المشفّرة' },
-  { key: 'blockPptpL2tp', title: 'حظر PPTP / L2TP (1723, 1701)', desc: 'منع بروتوكولات النفق القديمة' },
-  { key: 'blockWarp', title: 'حظر Cloudflare WARP (UDP 2408)', desc: 'إسقاط نفق WARP وتطبيقاته' },
-  { key: 'blockTor', title: 'حظر شبكة Tor (9001/9030/9050/9150)', desc: 'منع التوجيه البصلي وتجاوز الحظر' },
-  { key: 'blockShadowsocks', title: 'حظر Shadowsocks / SOCKS5', desc: 'إغلاق منافذ 1080 و 8388 و 8443' },
-  { key: 'blockQuic', title: 'حظر بروتوكول QUIC (UDP 443)', desc: 'إجبار المتصفح على TCP لضمان دقة الحظر' },
-  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'منع تجاوز حظر DNS داخل المتصفحات وعبر منفذ 853' },
-  { key: 'blockProxyExtensions', title: 'حظر إضافات الـ VPN في المتصفحات', desc: 'منع إضافات ProtonVPN و NordVPN و Browsec وغيرها عبر Registry' },
-  { key: 'blockBrowserVpnFlags', title: 'تعطيل البروكسي والتصفح الخفي', desc: 'فرض ProxyMode direct وإغلاق Incognito / InPrivate' },
-  { key: 'applyEdgePolicy', title: 'تطبيق السياسات على Microsoft Edge', desc: 'قفل Edge بجانب Chrome و Brave و Chromium و Firefox' },
-  { key: 'killTunnelInterfaces', title: 'تعطيل محولات الأنفاق تلقائيًا', desc: 'إيقاف محولات tun / wg / wintun / warp عبر Disable-NetAdapter' },
-  { key: 'enforceDnsSinkhole', title: 'حظر DNS عبر ملف hosts + Canary Domains', desc: 'توجيه النطاقات المحظورة إلى 0.0.0.0 وتفريغ ذاكرة DNS' },
-  { key: 'enforceSafeSearch', title: 'فرض البحث الآمن (SafeSearch)', desc: 'توجيه Google و Bing و YouTube للوضع الآمن' },
-  { key: 'familyDnsEnabled', title: 'تفعيل DNS عائلي مصفّى', desc: 'ضبط 1.1.1.3 و 9.9.9.11 تلقائيًا على محولات الشبكة' },
+  { key: 'enforceWindowsFirewall', title: 'جدار حماية Windows Defender Firewall', desc: 'قواعد Windows Firewall لمنافذ VPN القياسية وعناوين IP المحددة؛ لا تمنع الأنفاق المخصصة بالكامل' },
+  { key: 'blockWireGuard', title: 'حظر WireGuard (UDP 51820)', desc: 'حظر منفذ WireGuard الافتراضي وإيقاف عملية WireGuard المعروفة؛ المنافذ المخصصة قد تتجاوز' },
+  { key: 'blockOpenVpn', title: 'حظر OpenVPN (UDP/TCP 1194)', desc: 'حظر TCP/UDP 1194 وإيقاف عمليات OpenVPN المعروفة' },
+  { key: 'blockIpsec', title: 'حظر IPsec / IKEv2 (500, 4500)', desc: 'حظر UDP 500/4500 وحزم ESP القياسية' },
+  { key: 'blockPptpL2tp', title: 'حظر PPTP / L2TP (1723, 1701)', desc: 'حظر TCP 1723 وUDP 1701 وبروتوكول GRE' },
+  { key: 'blockWarp', title: 'حظر Cloudflare WARP (UDP 2408)', desc: 'حظر UDP 2408 وإيقاف خدمات WARP المعروفة' },
+  { key: 'blockTor', title: 'حظر شبكة Tor (9001/9030/9050/9150)', desc: 'إيقاف عملية tor.exe المعروفة فقط؛ لا يضمن حظر Tor Browser أو كل مرحلات Tor' },
+  { key: 'blockShadowsocks', title: 'حظر Shadowsocks / SOCKS5', desc: 'حظر المنفذ الافتراضي 8388 وإيقاف بعض عمليات Shadowsocks/V2Ray المعروفة' },
+  { key: 'blockQuic', title: 'حظر بروتوكول QUIC (UDP 443)', desc: 'حظر UDP 443؛ قد يتراجع المتصفح إلى TCP' },
+  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'فرض DoH-off في Chrome وEdge وحظر TCP 853؛ لا يشمل كل التطبيقات' },
+  { key: 'blockProxyExtensions', title: 'حظر إضافات الـ VPN في المتصفحات', desc: 'غير مطبق بعد: لا يوجد حظر موثوق لإضافات VPN في هذا الإصدار' },
+  { key: 'blockBrowserVpnFlags', title: 'تعطيل البروكسي والتصفح الخفي', desc: 'غير مطبق بعد: لا يتم فرض إعدادات البروكسي أو التصفح الخفي' },
+  { key: 'applyEdgePolicy', title: 'تطبيق السياسات على Microsoft Edge', desc: 'سياسات Strict مطبقة على Chrome وEdge فقط' },
+  { key: 'killTunnelInterfaces', title: 'تعطيل محولات الأنفاق تلقائيًا', desc: 'غير مطبق بعد؛ لم يتم تعطيل محولات الشبكة لتجنب قطع اتصال الجهاز' },
+  { key: 'enforceDnsSinkhole', title: 'حظر DNS عبر ملف hosts + Canary Domains', desc: 'تطبيق النطاقات المحظورة عبر hosts وURLBlocklist في Chrome وEdge؛ لا يوجد Canary DNS' },
+  { key: 'enforceSafeSearch', title: 'فرض البحث الآمن (SafeSearch)', desc: 'Restricted Mode ليوتيوب مطبق؛ فرض SafeSearch العام غير مطبق بعد' },
+  { key: 'familyDnsEnabled', title: 'تفعيل DNS عائلي مصفّى', desc: 'غير مطبق بعد: لم يتم تغيير DNS الشبكة تلقائيًا' },
 ];
 
 const TAMPER_TOGGLES: Array<{ key: BooleanTamperKey; title: string; desc: string }> = [
@@ -115,13 +115,13 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
           مضاد الـ VPN والحماية ضد التلاعب
         </h1>
         <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1">
-          الإعدادات هنا تمثل السياسة المطلوبة. لن نعرضها كحماية مطبقة إلا بعد أن يؤكد محرك Windows نجاح التنفيذ.
+          الخدمة تطبق الميزات المدعومة بعد تسجيل دخول المشرف. حظر المنافذ القياسية لا يمنع كل VPN أو أنفاق TLS أو المنافذ المخصصة.
         </p>
       </div>
 
       <section className="rounded-xl border border-[#E2E6EC] dark:border-[#223047] bg-white dark:bg-[#121B29] p-6">
         <h2 className="text-base font-semibold text-[#0F172A] dark:text-[#F1F5F9]">حظر عناوين IP محددة</h2>
-        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">قائمة عناوين IP المطلوبة للحظر. ما زال تطبيق هذه القائمة من الواجهة على الخدمة قيد الربط.</p>
+        <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">قائمة عناوين IP المطلوبة للحظر. تُرسل القائمة إلى خدمة Windows بعد تسجيل دخول المشرف، وتُطبّق كقواعد حظر صادرة.</p>
         <div className="flex flex-wrap gap-2"><input dir="ltr" value={ipInput} onChange={(e) => setIpInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleAddIp(); }} placeholder="192.168.1.1" className="min-w-0 flex-1 rounded-lg border border-[#E2E6EC] dark:border-[#223047] bg-[#F6F7F9] dark:bg-[#0B111B] px-3 py-2 text-sm font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]" /><button type="button" onClick={handleAddIp} className="rounded-lg bg-[#2B5091] dark:bg-[#5B8AD6] px-4 py-2 text-xs font-medium text-white dark:text-[#0B111B] cursor-pointer">إضافة للقائمة</button></div>
         <div className="mt-3 flex flex-wrap gap-2">{(policy.vpn.blockedIps || []).map((ip) => <span key={ip} dir="ltr" className="inline-flex items-center gap-2 rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-1.5 text-xs font-mono-ltr text-[#0F172A] dark:text-[#F1F5F9]">{ip}<button type="button" onClick={() => onUpdatePolicy((prev) => ({ ...prev, vpn: { ...prev.vpn, blockedIps: (prev.vpn.blockedIps || []).filter((x) => x !== ip) } }), { type: "policy_change", target: "vpn.blockedIps", detail: "إزالة عنوان IP من قائمة الحظر." })} className="text-red-600 dark:text-red-400 cursor-pointer">×</button></span>)}{(policy.vpn.blockedIps || []).length === 0 && <p className="text-xs text-[#64748B] dark:text-[#94A3B8]">لا توجد عناوين IP محظورة حاليًا.</p>}</div>
       </section>
