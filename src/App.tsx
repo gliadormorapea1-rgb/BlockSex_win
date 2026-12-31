@@ -144,14 +144,18 @@ export default function App() {
     if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
     const timer = window.setInterval(() => {
       void window.hisnEngine?.refreshSession(adminSessionToken).then((result) => {
-        if (!result.ok) { setAuthenticated(false); setAdminSessionToken(null); setAuthError(result.error || 'انتهت جلسة المشرف.'); }
+        if (!result.ok && /session expired|جلسة المشرف/i.test(result.error || '')) {
+          setAuthenticated(false);
+          setAdminSessionToken(null);
+          setAuthError(result.error || 'انتهت جلسة المشرف.');
+        }
       });
     }, 60 * 1000);
     return () => window.clearInterval(timer);
   }, [authenticated, adminSessionToken]);
 
   useEffect(() => {
-    if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
+    if (!authenticated || !adminSessionToken || !window.hisnEngine || !engineStatus.ok) return;
     let active = true;
     void window.hisnEngine.applyPolicy({ ...policy }, adminSessionToken)
       .then((result) => {
@@ -161,7 +165,7 @@ export default function App() {
         if (active) setToast(error instanceof Error ? error.message : 'تعذر الاتصال بمحرك تطبيق السياسات.');
       });
     return () => { active = false; };
-  }, [authenticated, adminSessionToken, policy.sites, policy.apps, policy.vpn]);
+  }, [authenticated, adminSessionToken, engineStatus.ok, policy.sites, policy.apps, policy.vpn]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
