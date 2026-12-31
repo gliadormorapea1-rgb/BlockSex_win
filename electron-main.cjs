@@ -5,16 +5,18 @@ const net = require("node:net");
 app.setAppUserModelId("com.hisnwindows.desktop");
 
 const PIPE_PATH = "\\\\.\\pipe\\HisnWindows.Control";
+const RETRYABLE_PIPE_ERRORS = new Set(["ENOENT", "ECONNREFUSED", "ECONNRESET", "EPIPE"]);
 
-function callProtectionEngine(payload) {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function sendPipeRequest(payload) {
   return new Promise((resolve, reject) => {
-    if (process.platform !== "win32") {
-      reject(new Error("محرك الحماية متاح داخل Windows فقط."));
-      return;
-    }
     const socket = net.createConnection(PIPE_PATH);
     let response = "";
     let settled = false;
+    let connected = false;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
@@ -22,23 +24,64 @@ function callProtectionEngine(payload) {
       if (error) reject(error);
       else resolve(value);
     };
-    socket.setTimeout(5000);
-    socket.once("connect", () => socket.write(JSON.stringify(payload) + "\n"));
+
+    socket.setTimeout(10000);
+    socket.once("connect", () => {
+      connected = true;
+      socket.write(JSON.stringify(payload) + "\\n", (error) => {
+        if (error) finish(error);
+      });
+    });
     socket.on("data", (chunk) => {
       response += chunk.toString("utf8");
-      if (response.length > 16384) return finish(new Error("استجابة محرك الحماية أكبر من الحد المسموح."));
-      const newline = response.indexOf("\n");
+      if (Buffer.byteLength(response, "utf8") > 16384) {
+        return finish(new Error("استجابة محرك الحماية أكبر من الحد المسموح."));
+      }
+      const newline = response.indexOf("\\n");
       if (newline >= 0) {
-        try { finish(null, JSON.parse(response.slice(0, newline))); }
-        catch { finish(new Error("استجابة غير مفهومة من محرك الحماية.")); }
+        try {
+          finish(null, JSON.parse(response.slice(0, newline)));
+        } catch {
+          finish(new Error("استجابة غير مفهومة من محرك الحماية."));
+        }
       }
     });
-    socket.once("timeout", () => finish(new Error("انتهت مهلة الاتصال بمحرك الحماية.")));
-    socket.once("error", (error) => finish(new Error(error.code === "ENOENT" ? "خدمة حصن ويندوز غير مثبتة أو لا تعمل." : error.message)));
+    socket.once("timeout", () => finish(Object.assign(
+      new Error("انتهت مهلة انتظار رد محرك الحماية."),
+      { code: "ETIMEDOUT", connected }
+    )));
+    socket.once("error", (error) => {
+      error.connected = connected;
+      finish(error);
+    });
     socket.once("end", () => {
       if (!settled) finish(new Error("أغلق محرك الحماية الاتصال دون استجابة."));
     });
   });
+}
+
+async function callProtectionEngine(payload) {
+  if (process.platform !== "win32") {
+    throw new Error("محرك الحماية متاح داخل Windows فقط.");
+  }
+
+  const delays = [150, 300, 600, 1000, 1500, 2000, 2000];
+  let lastError;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    try {
+      return await sendPipeRequest(payload);
+    } catch (error) {
+      lastError = error;
+      const retryable = !error.connected && RETRYABLE_PIPE_ERRORS.has(error.code);
+      if (!retryable || attempt === delays.length) break;
+      await sleep(delays[attempt]);
+    }
+  }
+
+  if (lastError?.code === "ENOENT" || lastError?.code === "ECONNREFUSED") {
+    throw new Error("خدمة الحماية لا تستقبل الاتصالات حاليًا. جارٍ إعادة المحاولة تلقائيًا عند الطلب التالي.");
+  }
+  throw new Error(lastError?.message || "تعذر الاتصال بمحرك الحماية.");
 }
 
 ipcMain.handle("hisn-engine:status", async () => {
