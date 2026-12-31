@@ -146,7 +146,7 @@ export default function App() {
   useEffect(() => {
     if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
     let active = true;
-    void window.hisnEngine.applyPolicy({ sites: policy.sites, apps: policy.apps, vpn: policy.vpn }, adminSessionToken)
+    void window.hisnEngine.applyPolicy({ ...policy }, adminSessionToken)
       .then((result) => {
         if (active && !result.ok) setToast(result.error || 'تعذر تطبيق سياسة المواقع والتطبيقات.');
       })
