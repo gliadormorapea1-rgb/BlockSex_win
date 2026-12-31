@@ -166,10 +166,16 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             if (string.Equals(command, "applyPolicy", StringComparison.Ordinal))
             {
                 var siteAndAppResult = _policyEnforcer.Apply(root);
-                _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
                 var vpnResult = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object
                     ? await _vpnFirewall.ApplyAsync(vpnPolicy, ct)
                     : null;
+                var allowlistMode = root.TryGetProperty("allowlistMode", out var allowMode) && allowMode.ValueKind == JsonValueKind.True;
+                var allowlistDomains = root.TryGetProperty("allowlistDomains", out var allowDomains) && allowDomains.ValueKind == JsonValueKind.Array
+                    ? allowDomains.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToArray()
+                    : Array.Empty<string>();
+                var blockVpnExtensions = vpnPolicy.ValueKind == JsonValueKind.Object &&
+                    vpnPolicy.TryGetProperty("blockProxyExtensions", out var extensionToggle) && extensionToggle.ValueKind == JsonValueKind.True;
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, allowlistMode, allowlistDomains, blockVpnExtensions);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
             }
             else
