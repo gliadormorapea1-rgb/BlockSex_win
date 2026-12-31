@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 
 namespace Hisn.Engine;
 
@@ -21,7 +22,7 @@ public sealed class PolicyEnforcer
     {
         "system", "idle", "csrss.exe", "wininit.exe", "winlogon.exe",
         "services.exe", "lsass.exe", "smss.exe", "svchost.exe",
-        "dwm.exe", "fontdrvhost.exe", "hisn.engine.exe", "hisn.uninstallguard.exe"
+        "dwm.exe", "fontdrvhost.exe", "explorer.exe", "taskmgr.exe", "msiexec.exe", "userinit.exe", "hisn.engine.exe", "hisn.uninstallguard.exe"
     };
     private readonly object _sync = new();
     private readonly string _directory = Path.Combine(
@@ -217,7 +218,11 @@ public sealed class PolicyEnforcer
 
             var desired = clean + Environment.NewLine;
             if (!string.Equals(current, desired, StringComparison.Ordinal))
-                File.WriteAllText(hostsPath, desired, new UTF8Encoding(false));
+                if (!string.Equals(current, desired, StringComparison.Ordinal))
+                {
+                    File.WriteAllText(hostsPath, desired, new UTF8Encoding(false));
+                    _ = DnsFlushResolverCache();
+                }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -276,6 +281,10 @@ public sealed class PolicyEnforcer
         security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), FileSystemRights.FullControl, AccessControlType.Allow));
         new FileInfo(path).SetAccessControl(security);
     }
+
+    [DllImport("dnsapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DnsFlushResolverCache();
 
     private static string? NormalizeDomain(string? value)
     {
