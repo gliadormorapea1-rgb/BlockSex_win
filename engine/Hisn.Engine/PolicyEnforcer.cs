@@ -188,7 +188,7 @@ public sealed class PolicyEnforcer
             var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
-            foreach (var site in _enforceDomains && _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            foreach (var site in _enforceDomains && _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray().ToArray() : Array.Empty<JsonElement>())
             {
                 if (!GetBool(site, "enabled") || IsTemporarilyExcepted(site, "site")) continue;
                 var mode = GetString(site, "mode");
@@ -198,7 +198,7 @@ public sealed class PolicyEnforcer
                 var domain = NormalizeDomain(GetString(site, "domain"));
                 if (domain is not null) domains.Add(domain);
             }
-            foreach (var app in _appRules.ValueKind == JsonValueKind.Array ? _appRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            foreach (var app in _appRules.ValueKind == JsonValueKind.Array ? _appRules.EnumerateArray().ToArray() : Array.Empty<JsonElement>())
             {
                 if (!GetBool(app, "enabled") || IsTemporarilyExcepted(app, "app")) continue;
                 var mode = GetString(app, "mode");
