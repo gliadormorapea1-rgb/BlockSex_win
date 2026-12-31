@@ -78,7 +78,18 @@
   DetailPrint "Verifying administrator password before uninstall..."
   ExecWait '"$INSTDIR\resources\engine\Hisn.Engine.exe" --authorize-uninstall' $0
   StrCmp $0 "0" uninstall_authorized
-    MessageBox MB_ICONSTOP "لم يتم التحقق من كلمة المرور. تم إلغاء إزالة Hisn Windows."
+  StrCmp $0 "2" uninstall_user_cancelled
+  StrCmp $0 "3" uninstall_bad_password
+  StrCmp $0 "5" uninstall_cleanup_cancelled
+    MessageBox MB_ICONSTOP "تعذر إكمال التحقق أو الاتصال بخدمة الحماية. لم تتم إزالة Hisn Windows. رمز الخطأ: $0"
+    Abort
+  uninstall_bad_password:
+    MessageBox MB_ICONSTOP "كلمة مرور المشرف غير صحيحة. لم تتم إزالة Hisn Windows."
+    Abort
+  uninstall_cleanup_cancelled:
+    MessageBox MB_ICONSTOP "أُلغيت الإزالة لأن تنظيف إعدادات الحماية لم يكتمل."
+    Abort
+  uninstall_user_cancelled:
     Abort
   uninstall_authorized:
 
