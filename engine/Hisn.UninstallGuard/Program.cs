@@ -75,7 +75,7 @@ internal static class Program
         {
             return SendCommand(new { command = "status" });
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or TimeoutException)
         {
             // The uninstaller is elevated. If the service is installed but stopped,
             // start it and retry before deciding whether password verification is possible.
