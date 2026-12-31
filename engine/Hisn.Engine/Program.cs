@@ -26,6 +26,17 @@ using (var identity = WindowsIdentity.GetCurrent())
     }
 }
 
+if (args.Any(arg => string.Equals(arg, "--authorize-uninstall", StringComparison.OrdinalIgnoreCase)))
+{
+    var result = 4;
+    var dialogThread = new Thread(() => result = UninstallAuthorization.Run());
+    dialogThread.SetApartmentState(ApartmentState.STA);
+    dialogThread.Start();
+    dialogThread.Join();
+    Environment.ExitCode = result;
+    return;
+}
+
 Host.CreateDefaultBuilder(args)
     .UseWindowsService(options => options.ServiceName = "HisnWindowsEngine")
     .ConfigureServices(services => services.AddHostedService<EngineWorker>())
