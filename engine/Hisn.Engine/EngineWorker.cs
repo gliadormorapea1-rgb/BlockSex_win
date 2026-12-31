@@ -8,7 +8,7 @@ using System.Collections.Concurrent;
 
 namespace Hisn.Engine;
 
-public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger, ILogger<PolicyEnforcer> policyLogger, ILogger<VpnFirewallManager> vpnLogger) : BackgroundService
+public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPolicyManager> browserLogger, ILogger<PolicyEnforcer> policyLogger, ILogger<VpnFirewallManager> vpnLogger, ILogger<FamilyDnsManager> familyDnsLogger) : BackgroundService
 {
     private const string PipeName = "HisnWindows.Control";
     private readonly FirewallManager _firewall = new(logger);
@@ -16,7 +16,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly PasswordVault _passwordVault = new();
     private readonly PolicyEnforcer _policyEnforcer = new(policyLogger);
     private readonly VpnFirewallManager _vpnFirewall = new(vpnLogger);
-    private readonly FamilyDnsManager _familyDns = new(logger);
+    private readonly FamilyDnsManager _familyDns = new(familyDnsLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
