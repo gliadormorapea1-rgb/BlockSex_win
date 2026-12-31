@@ -141,6 +141,19 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             return;
         }
 
+        if (string.Equals(command, "refreshSession", StringComparison.Ordinal))
+        {
+            var token = root.TryGetProperty("sessionToken", out var tokenElement) ? tokenElement.GetString() : null;
+            if (!IsValidSessionToken(token))
+            {
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "Administrator session expired." }));
+                return;
+            }
+            _sessions[token!] = DateTimeOffset.UtcNow.AddMinutes(10);
+            await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true }));
+            return;
+        }
+
         if (string.Equals(command, "applyPolicy", StringComparison.Ordinal) ||
             string.Equals(command, "clearPolicy", StringComparison.Ordinal))
         {
