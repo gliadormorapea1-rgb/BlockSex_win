@@ -74,7 +74,13 @@ export default function App() {
     }
   });
   const [toast, setToast] = useState<string>('');
-  const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; error?: string }>({ ok: false, service: 'checking' });
+  const [engineStatus, setEngineStatus] = useState<{ ok: boolean; service?: string; engineVersion?: string; administratorPasswordConfigured?: boolean; error?: string }>({ ok: false, service: 'checking' });
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authConfigured, setAuthConfigured] = useState<boolean | null>(null);
+  const [authPassword, setAuthPassword] = useState('');
+  const [authConfirm, setAuthConfirm] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -85,7 +91,7 @@ export default function App() {
       }
       try {
         const status = await window.hisnEngine.getStatus();
-        if (active) setEngineStatus(status);
+        if (active) { setEngineStatus(status); setAuthConfigured(Boolean(status.administratorPasswordConfigured)); }
       } catch (error) {
         if (active) setEngineStatus({ ok: false, service: 'unavailable', error: error instanceof Error ? error.message : 'تعذر الاتصال بالخدمة.' });
       }
@@ -94,6 +100,35 @@ export default function App() {
     const timer = window.setInterval(refreshEngineStatus, 10000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
+
+  useEffect(() => {
+    if (!authenticated || !window.hisnEngine) return;
+    let timer = window.setTimeout(() => setAuthenticated(false), 10 * 60 * 1000);
+    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setAuthenticated(false), 10 * 60 * 1000); };
+    const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
+    events.forEach((event) => window.addEventListener(event, reset, { passive: true }));
+    return () => { window.clearTimeout(timer); events.forEach((event) => window.removeEventListener(event, reset)); };
+  }, [authenticated]);
+
+  const submitAdministratorPassword = async () => {
+    if (!window.hisnEngine) return;
+    setAuthError('');
+    if (!authPassword || authPassword.length < 10) { setAuthError('كلمة المرور يجب ألا تقل عن 10 أحرف.'); return; }
+    if (!authConfigured && authPassword !== authConfirm) { setAuthError('تأكيد كلمة المرور غير متطابق.'); return; }
+    setAuthBusy(true);
+    try {
+      if (!authConfigured) {
+        const result = await window.hisnEngine.setPassword(authPassword);
+        if (!result.ok) throw new Error(result.error || 'تعذر إنشاء كلمة المرور.');
+        setAuthConfigured(true);
+      } else {
+        const result = await window.hisnEngine.verifyPassword(authPassword);
+        if (!result.ok || !result.valid) throw new Error(result.error || 'كلمة المرور غير صحيحة أو المحاولات مؤقتًا مقفولة.');
+      }
+      setAuthenticated(true); setAuthPassword(''); setAuthConfirm('');
+    } catch (error) { setAuthError(error instanceof Error ? error.message : 'تعذر التحقق من كلمة المرور.'); }
+    finally { setAuthBusy(false); }
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -159,7 +194,26 @@ export default function App() {
 
   const activeNavLabel = NAV_ITEMS.find((i) => i.id === tab)?.label || 'نظرة عامة';
 
+  const showAuthGate = Boolean(window.hisnEngine) && (!engineStatus.ok || (authConfigured !== null && !authenticated));
+
   return (
+    <>
+    {showAuthGate && (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B111B] p-5" dir="rtl">
+        <form onSubmit={(event) => { event.preventDefault(); void submitAdministratorPassword(); }} className="w-full max-w-md rounded-2xl border border-[#223047] bg-[#121B29] p-7 text-[#F1F5F9] shadow-2xl">
+          <div className="mb-6"><h1 className="text-xl font-bold">حصن ويندوز</h1><p className="mt-1 text-xs text-[#94A3B8]">حماية إعدادات المشرف</p></div>
+          {!engineStatus.ok ? <div className="space-y-3"><p className="text-sm leading-7 text-[#CBD5E1]">خدمة الحماية غير متصلة. لن نفتح البرنامج قبل اتصال المحرك.</p><p className="text-xs text-amber-300">{engineStatus.error || 'جارٍ الاتصال بالخدمة...'}</p><button type="button" onClick={() => void window.hisnEngine?.getStatus().then((s) => { setEngineStatus(s); setAuthConfigured(Boolean(s.administratorPasswordConfigured)); })} className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white">إعادة المحاولة</button></div> : authConfigured === null ? <p className="text-sm text-[#CBD5E1]">جارٍ تجهيز التحقق...</p> : <>
+            <h2 className="mb-2 text-base font-semibold">{authConfigured ? 'أدخل كلمة مرور المشرف' : 'إنشاء كلمة مرور المشرف'}</h2>
+            <p className="mb-5 text-xs leading-6 text-[#94A3B8]">{authConfigured ? 'يتم التحقق داخل خدمة Windows. لا تُحفظ كلمة المرور في المتصفح.' : 'اختر كلمة مرور لا تقل عن 10 أحرف. سيتم حفظ مُتحقق مشفر داخل Windows DPAPI.'}</p>
+            <label className="mb-2 block text-xs text-[#CBD5E1]">كلمة المرور</label>
+            <input autoFocus type="password" autoComplete={authConfigured ? 'current-password' : 'new-password'} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} className="mb-4 w-full rounded-lg border border-[#334155] bg-[#0B111B] px-3 py-3 text-sm text-white outline-none focus:border-[#5B8AD6]" />
+            {!authConfigured && <><label className="mb-2 block text-xs text-[#CBD5E1]">تأكيد كلمة المرور</label><input type="password" autoComplete="new-password" value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} className="mb-4 w-full rounded-lg border border-[#334155] bg-[#0B111B] px-3 py-3 text-sm text-white outline-none focus:border-[#5B8AD6]" /></>}
+            {authError && <p role="alert" className="mb-3 text-xs leading-6 text-red-300">{authError}</p>}
+            <button disabled={authBusy} type="submit" className="w-full rounded-lg bg-[#2B5091] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{authBusy ? 'جارٍ التحقق...' : authConfigured ? 'فتح البرنامج' : 'حفظ كلمة المرور وفتح البرنامج'}</button>
+          </>}
+        </form>
+      </div>
+    )}
     <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-[256px_1fr] bg-[#F6F7F9] dark:bg-[#0B111B] text-[#0F172A] dark:text-[#F1F5F9]">
       {/* Sidebar */}
       <aside className="bg-white dark:bg-[#121B29] border-b lg:border-b-0 lg:border-e border-[#E2E6EC] dark:border-[#223047] flex flex-col lg:sticky lg:top-0 lg:h-screen">
@@ -230,6 +284,7 @@ export default function App() {
             <span className={`h-2 w-2 rounded-full ${engineStatus.ok ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             {engineStatus.ok ? 'المحرك متصل' : 'المحرك غير متصل'}
           </span>
+            {window.hisnEngine && authenticated && <button type="button" onClick={() => setAuthenticated(false)} className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3 py-2 text-xs font-medium">قفل البرنامج</button>}
           </div>
         </header>
 
@@ -306,5 +361,6 @@ export default function App() {
         </main>
       </div>
     </div>
+    </>
   );
 }
