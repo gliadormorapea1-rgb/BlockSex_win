@@ -35,8 +35,6 @@ jobs:
           dotnet-version: "8.0.x"
       - name: Publish Windows protection service
         run: dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
-      - name: Publish uninstall guard
-        run: dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
       - name: Verify framework-dependent publish outputs
         shell: pwsh
         run: |
@@ -46,7 +44,6 @@ jobs:
           Get-ChildItem "engine/uninstall-publish" | Select-Object Name,Length | Format-Table -AutoSize
           $required = @(
             "engine/publish/Hisn.Engine.exe",
-            "engine/uninstall-publish/Hisn.UninstallGuard.exe",
             "installer/install-runtime.ps1"
           )
           foreach ($path in $required) {
