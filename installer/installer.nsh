@@ -16,6 +16,7 @@
     CreateDirectory "$INSTDIR\resources\engine\upgrade-helper"
     CopyFiles /SILENT "$PLUGINSDIR\hisn-upgrade-engine\*.*" "$INSTDIR\resources\engine\upgrade-helper"
     IfErrors upgrade_helper_copy_failed
+    IfFileExists "$INSTDIR\resources\engine\upgrade-helper\Hisn.Engine.exe" 0 upgrade_helper_missing
     !if /FileExists "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
       SetOutPath "$PLUGINSDIR"
       File /oname=HisnWindows-Upgrade-Uninstaller.exe "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
@@ -31,6 +32,10 @@
       Abort
     upgrade_helper_copy_failed:
       MessageBox MB_ICONSTOP "تعذر تجهيز أداة التحقق من كلمة المرور. لم يتم تغيير النسخة المثبتة."
+      Abort
+    upgrade_helper_missing:
+      MessageBox MB_ICONSTOP "ملف أداة التحقق من كلمة المرور غير موجود بعد التجهيز. أُوقف التحديث بأمان."
+      Abort
       Abort
     upgrade_uninstaller_copy_failed:
       MessageBox MB_ICONSTOP "تعذر تجهيز برنامج الإزالة المصحح. لم يتم تغيير النسخة المثبتة."
