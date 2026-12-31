@@ -71,6 +71,11 @@ function buildFirewallRulesPs1(policy: HisnPolicy): string {
     );
   }
 
+  const blockedIps = Array.from(new Set((vpn.blockedIps || []).map((ip) => ip.trim()).filter((ip) => { const parts = ip.split('.'); return parts.length === 4 && parts.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255); })));
+  if (blockedIps.length > 0) {
+    lines.push(`New-NetFirewallRule -DisplayName "Hisn Block Custom IPs" -Group $group -Direction Outbound -Action Block -RemoteAddress @(${blockedIps.map((ip) => `"${ip}"`).join(',')}) -Profile Any | Out-Null`);
+  }
+
   const extraPorts = Array.from(
     new Set(
       vpn.extraBlockedPorts
