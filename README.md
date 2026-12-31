@@ -17,7 +17,7 @@
 - واجهة واحدة مبنية باستخدام Electron وReact.
 - خدمة Windows واحدة مسؤولة عن تنفيذ السياسات بصلاحيات النظام، وتستمر بعد إغلاق الواجهة.
 - قناة اتصال محلية عبر Named Pipe مع إعادة محاولة الاتصال عند بدء الخدمة أو انشغال القناة.
-- ملفات المحرك ومساعد التحقق من إزالة التثبيت تستخدم Runtime .NET مشتركًا بدل تضمين نسخة Runtime مستقلة داخل كل ملف تنفيذي.
+- نفس ملف المحرك التنفيذي يعمل كخدمة حماية، ويحتوي أيضًا على وضع تأكيد إزالة التثبيت؛ لا يوجد ملف مساعد تنفيذي منفصل.
 - بيانات الحماية وكلمة المرور محفوظة في `C:\ProgramData\HisnWindows` وتظل خارج مجلد التطبيق عند التحديث.
 
 ## بناء نسخة Windows
@@ -26,7 +26,6 @@
 
 ```powershell
 dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
-dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
 npm install
 npm run lint
 npm run desktop:dist
