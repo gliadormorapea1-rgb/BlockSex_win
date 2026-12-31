@@ -7,9 +7,10 @@ interface SecurityExportViewProps {
   engineConnected: boolean;
   engineVersion?: string;
   administratorPasswordConfigured?: boolean;
+  onPasswordChanged: () => void;
 }
 
-export function SecurityExportView({ policy, engineConnected, engineVersion, administratorPasswordConfigured }: SecurityExportViewProps) {
+export function SecurityExportView({ policy, engineConnected, engineVersion, administratorPasswordConfigured, onPasswordChanged }: SecurityExportViewProps) {
   const activeSites = policy.sites.filter((rule) => rule.enabled).length;
   const activeApps = policy.apps.filter((rule) => rule.enabled).length;
   const [currentPassword, setCurrentPassword] = useState('');
@@ -42,7 +43,8 @@ export function SecurityExportView({ policy, engineConnected, engineVersion, adm
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordMessage(result.message || 'تم تغيير كلمة المرور. اقفل البرنامج ثم سجّل الدخول بالكلمة الجديدة.');
+      setPasswordMessage(result.message || 'تم تغيير كلمة المرور. سجّل الدخول مرة أخرى.');
+      onPasswordChanged();
     } catch (error) {
       setPasswordError(error instanceof Error ? error.message : 'تعذر تغيير كلمة المرور.');
     } finally {
