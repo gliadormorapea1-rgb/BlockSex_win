@@ -60,7 +60,7 @@ ipcMain.handle("hisn-engine:verify-password", async (_event, password) => {
 
 ipcMain.handle("hisn-engine:apply-policy", async (_event, policy, sessionToken) => {
   if (!policy || typeof policy !== "object" || typeof sessionToken !== "string") return { ok: false, error: "بيانات السياسة غير صالحة." };
-  try { return await callProtectionEngine({ command: "applyPolicy", sites: policy.sites, apps: policy.apps, sessionToken }); }
+  try { return await callProtectionEngine({ command: "applyPolicy", sites: policy.sites, apps: policy.apps, vpn: policy.vpn, sessionToken }); }
   catch (error) { return { ok: false, error: error.message }; }
 });
 
