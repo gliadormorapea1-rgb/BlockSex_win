@@ -11,6 +11,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
     private bool _allowlistMode;
     private bool _blockVpnExtensions;
     private bool _familyDnsEnabled;
+    private bool _blockBrowserProxy;
     private static readonly string[] ChromeVpnExtensionIds =
     [
         "jplgfhpmjnbigmhklmmbgecoobifkmpa",
@@ -40,7 +41,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         SetPolicy(domains, false, [], false);
 
     public void SetPolicy(IEnumerable<string> blockedDomains, bool allowlistMode,
-        IEnumerable<string> allowlistDomains, bool blockVpnExtensions, bool familyDnsEnabled = false)
+        IEnumerable<string> allowlistDomains, bool blockVpnExtensions, bool familyDnsEnabled = false, bool blockBrowserProxy = false)
     {
         _blockedDomains = blockedDomains.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _allowlistMode = allowlistMode;
@@ -48,6 +49,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
             .Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _blockVpnExtensions = blockVpnExtensions;
         _familyDnsEnabled = familyDnsEnabled;
+        _blockBrowserProxy = blockBrowserProxy;
         EnforceStrictYouTubeMode();
     }
 
@@ -60,7 +62,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 using var key = Registry.LocalMachine.CreateSubKey(browser.RegistryPath, writable: true);
                 if (key is null) continue;
                 foreach (var name in new[] { "ForceYouTubeRestrict", "ForceGoogleSafeSearch", "DnsOverHttpsMode",
-                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates" })
+                             "URLBlocklist", "URLAllowlist", "ExtensionInstallBlocklist", "DnsOverHttpsTemplates", "ProxyMode" })
                     BackupValueIfNeeded(key, name);
 
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
@@ -77,6 +79,8 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                 }
                 ApplyChromiumUrlPolicies(key);
                 ApplyChromiumExtensionPolicy(key);
+                if (_blockBrowserProxy) key.SetValue("ProxyMode", "direct", RegistryValueKind.String);
+                else key.DeleteValue("ProxyMode", false);
                 logger.LogInformation("Enforced managed YouTube, SafeSearch, URL and extension policies for {Browser}.", browser.Name);
             }
             catch (Exception ex) { logger.LogError(ex, "Failed to enforce browser policy for {Browser}.", browser.Name); }
@@ -92,6 +96,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
         _allowlistMode = false;
         _blockVpnExtensions = false;
         _familyDnsEnabled = false;
+        _blockBrowserProxy = false;
         foreach (var browser in ChromiumBrowsers)
         {
             try
@@ -158,6 +163,11 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
             if (key is null) return;
             BackupValueIfNeeded(key, "ExtensionSettings");
             BackupValueIfNeeded(key, "DNSOverHTTPS");
+            BackupValueIfNeeded(key, "Proxy");
+            if (_blockBrowserProxy)
+                key.SetValue("Proxy", JsonSerializer.Serialize(new { Mode = "none", Locked = true }), RegistryValueKind.String);
+            else
+                RestoreValue(key, "Proxy");
             if (_familyDnsEnabled)
                 key.SetValue("DNSOverHTTPS", JsonSerializer.Serialize(new { Enabled = true, ProviderURL = "https://family.cloudflare-dns.com/dns-query", Locked = true }), RegistryValueKind.String);
             else
