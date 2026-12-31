@@ -155,6 +155,8 @@ pub struct VpnConfig {
     pub extra_blocked_ports: Vec<u16>,
     #[serde(default)]
     pub blocked_interfaces: Vec<String>,
+    #[serde(default)]
+    pub blocked_ips: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -675,6 +677,15 @@ pub fn apply_firewall_rules(policy: &HisnPolicy) {
                 &format!("group={FW_GROUP}"),
             ],
         );
+    }
+
+    let blocked: BTreeSet<String> = v.blocked_ips.iter().filter_map(|raw| {
+        let ip = raw.trim(); let parts: Vec<&str> = ip.split('.').collect();
+        if parts.len() == 4 && parts.iter().all(|p| !p.is_empty() && p.parse::<u8>().is_ok()) { Some(ip.to_string()) } else { None }
+    }).collect();
+    if !blocked.is_empty() {
+        let joined = blocked.into_iter().collect::<Vec<_>>().join(",");
+        let _ = run_hidden("netsh", &["advfirewall", "firewall", "add", "rule", "name=Hisn Block Custom IPs", "dir=out", "action=block", &format!("remoteip={joined}"), "profile=any", &format!("group={FW_GROUP}")]);
     }
 
     let extra: BTreeSet<String> = v
