@@ -159,7 +159,15 @@ export default function App() {
     let active = true;
     void window.hisnEngine.applyPolicy({ ...policy }, adminSessionToken)
       .then((result) => {
-        if (active && !result.ok) setToast(result.error || 'تعذر تطبيق سياسة المواقع والتطبيقات.');
+        if (active && !result.ok) {
+          if (/active administrator session|جلسة المشرف/i.test(result.error || '')) {
+            setAuthenticated(false);
+            setAdminSessionToken(null);
+            setAuthError('انتهت جلسة المشرف. سجّل الدخول مرة أخرى.');
+          } else {
+            setToast(result.error || 'تعذر تطبيق سياسة المواقع والتطبيقات.');
+          }
+        }
       })
       .catch((error) => {
         if (active) setToast(error instanceof Error ? error.message : 'تعذر الاتصال بمحرك تطبيق السياسات.');
