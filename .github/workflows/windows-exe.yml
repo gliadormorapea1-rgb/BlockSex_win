@@ -36,7 +36,7 @@ jobs:
       - name: Publish Windows protection service
         run: dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/publish
       - name: Publish uninstall guard
-        run: dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/uninstall-publish
+        run: dotnet publish engine/Hisn.UninstallGuard/Hisn.UninstallGuard.csproj --configuration Release --runtime win-x64 --self-contained false -p:PublishSingleFile=true --output engine/uninstall-publish
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: TypeScript validation
