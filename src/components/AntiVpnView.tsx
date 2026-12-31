@@ -77,7 +77,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
 
   const handleAddIp = () => {
     const value = ipInput.trim(); const parts = value.split('.');
-    const valid = parts.length === 4 && parts.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255);
+    const valid = parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
     if (!valid) { onNotify('أدخل عنوان IPv4 صحيحًا مثل 192.168.1.1.'); return; }
     const normalized = parts.map((part) => String(Number(part))).join('.');
     if ((policy.vpn.blockedIps || []).includes(normalized)) { onNotify('عنوان IP محظور بالفعل.'); return; }
