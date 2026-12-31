@@ -14,6 +14,12 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
 
     public async Task<object> ApplyAsync(JsonElement vpn, CancellationToken ct)
     {
+        if (!GetBool(vpn, "enforceWindowsFirewall"))
+        {
+            await ClearAsync(ct);
+            return new { ok = true, appliedRules = Array.Empty<string>(), message = "Managed VPN firewall rules are disabled by policy." };
+        }
+
         var rules = new List<(string Name, string Protocol, string Port)>();
         void Add(string label, string protocol, string port) => rules.Add((label, protocol, port));
 
