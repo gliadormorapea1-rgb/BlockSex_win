@@ -25,7 +25,7 @@ const VPN_TOGGLES: Array<{ key: BooleanVpnKey; title: string; desc: string }> = 
   { key: 'blockTor', title: 'حظر شبكة Tor (9001/9030/9050/9150)', desc: 'إيقاف عملية tor.exe المعروفة فقط؛ لا يضمن حظر Tor Browser أو كل مرحلات Tor' },
   { key: 'blockShadowsocks', title: 'حظر Shadowsocks / SOCKS5', desc: 'حظر المنفذ الافتراضي 8388 وإيقاف بعض عمليات Shadowsocks/V2Ray المعروفة' },
   { key: 'blockQuic', title: 'حظر بروتوكول QUIC (UDP 443)', desc: 'حظر UDP 443؛ قد يتراجع المتصفح إلى TCP' },
-  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'فرض DoH-off في Chrome وEdge وحظر TCP 853؛ لا يشمل كل التطبيقات' },
+  { key: 'blockDohDot', title: 'منع DoH / DoT', desc: 'DoH-off مفروض في Chrome وEdge دائمًا؛ عند تفعيل الخيار يُحظر أيضًا TCP 853 الخاص بـ DoT' },
   { key: 'blockProxyExtensions', title: 'حظر إضافات الـ VPN في المتصفحات', desc: 'غير مطبق بعد: لا يوجد حظر موثوق لإضافات VPN في هذا الإصدار' },
   { key: 'blockBrowserVpnFlags', title: 'تعطيل البروكسي والتصفح الخفي', desc: 'غير مطبق بعد: لا يتم فرض إعدادات البروكسي أو التصفح الخفي' },
   { key: 'applyEdgePolicy', title: 'تطبيق السياسات على Microsoft Edge', desc: 'سياسات الجهاز مطبقة على Chrome وEdge فقط؛ هذا الخيار لا يضيف متصفحات أخرى' },
