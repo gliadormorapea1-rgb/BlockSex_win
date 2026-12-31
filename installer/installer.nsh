@@ -15,11 +15,6 @@
   ; password verification without clearing the user's active policy.
   ${if} ${isUpdated}
     IfFileExists "$INSTDIR\${UNINSTALL_FILENAME}" 0 upgrade_uninstaller_missing
-    CreateDirectory "$INSTDIR\resources"
-    SetOutPath "$PLUGINSDIR"
-    File /oname=HisnWindows-install-runtime.ps1 "${PROJECT_DIR}\installer\install-runtime.ps1"
-    CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-install-runtime.ps1" "$INSTDIR\resources\install-runtime.ps1"
-    IfErrors upgrade_runtime_copy_failed
     SetOutPath "$PLUGINSDIR\hisn-upgrade-engine"
     File /r "${PROJECT_DIR}\engine\publish\*.*"
     CreateDirectory "$INSTDIR\resources\engine\upgrade-helper"
@@ -40,9 +35,6 @@
       Abort
     !endif
     Goto upgrade_init_done
-    upgrade_runtime_copy_failed:
-      MessageBox MB_ICONSTOP "تعذر تجهيز بيئة تشغيل التحديث. لم يتم تغيير النسخة المثبتة."
-      Abort
     upgrade_helper_copy_failed:
       MessageBox MB_ICONSTOP "تعذر تجهيز أداة التحقق من كلمة المرور. لم يتم تغيير النسخة المثبتة."
       Abort
@@ -57,17 +49,8 @@
 !macroend
 
 !macro customInstall
-  DetailPrint "Checking the shared .NET Desktop Runtime..."
-  IfFileExists "$INSTDIR\resources\install-runtime.ps1" runtime_script_present
-    MessageBox MB_ICONSTOP "ملف تجهيز بيئة التشغيل غير موجود. أُلغيت العملية."
-    Abort
-  runtime_script_present:
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\install-runtime.ps1"'
-  Pop $0
-  StrCmp $0 "0" runtime_ready
-    MessageBox MB_ICONSTOP "تعذر تثبيت بيئة تشغيل .NET المطلوبة. تأكد من اتصال الإنترنت ثم أعد المحاولة."
-    Abort
-  runtime_ready:
+  ; The protection engine is published self-contained; no shared .NET runtime,
+  ; PowerShell bootstrap, network download, or pre-existing installation is needed.
 
   DetailPrint "Installing Hisn Windows protection service..."
   IfFileExists "$INSTDIR\resources\engine\Hisn.Engine.exe" engine_present
@@ -109,13 +92,8 @@
 !macroend
 
 !macro customUnInstall
-  DetailPrint "Checking the shared .NET Desktop Runtime before uninstall..."
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\install-runtime.ps1"'
-  Pop $0
-  StrCmp $0 "0" uninstall_runtime_ready
-    MessageBox MB_ICONSTOP "تعذر تجهيز بيئة تشغيل التحقق. لم يتم تغيير البرنامج."
-    Abort
-  uninstall_runtime_ready:
+  ; The installed engine is self-contained and can authorize removal without
+  ; relying on a machine-wide .NET runtime or a downloaded bootstrapper.
 
   ${GetParameters} $R0
   ClearErrors
