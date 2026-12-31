@@ -4,11 +4,19 @@ namespace Hisn.Engine;
 
 public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
 {
+    private const string OriginalBlocklistValue = "HisnWindowsOriginalURLBlocklist";
+    private string[] _blockedDomains = [];
     private static readonly (string Name, string RegistryPath)[] ManagedBrowsers =
     [
         ("Google Chrome", @"SOFTWARE\Policies\Google\Chrome"),
         ("Microsoft Edge", @"SOFTWARE\Policies\Microsoft\Edge")
     ];
+
+    public void SetBlockedDomains(IEnumerable<string> domains)
+    {
+        _blockedDomains = domains.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        EnforceStrictYouTubeMode();
+    }
 
     public void EnforceStrictYouTubeMode()
     {
@@ -23,18 +31,34 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
                     continue;
                 }
 
-                // 2 = Strict Restricted Mode. This is a managed browser policy,
-                // not a content-classification guarantee for every video.
                 key.SetValue("ForceYouTubeRestrict", 2, RegistryValueKind.DWord);
                 key.SetValue("DnsOverHttpsMode", "off", RegistryValueKind.String);
                 key.SetValue("ForceGoogleSafeSearch", 1, RegistryValueKind.DWord);
                 key.SetValue("ForceBingSafeSearch", 1, RegistryValueKind.DWord);
-                logger.LogInformation("Enforced YouTube Restricted Mode, browser DoH-off, and SafeSearch for {Browser}.", browser.Name);
+                ApplyUrlBlocklist(key);
+                logger.LogInformation("Enforced managed YouTube, DNS, SafeSearch and URL policies for {Browser}.", browser.Name);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to enforce YouTube Restricted Mode for {Browser}.", browser.Name);
+                logger.LogError(ex, "Failed to enforce browser policy for {Browser}.", browser.Name);
             }
         }
+    }
+
+    private void ApplyUrlBlocklist(RegistryKey key)
+    {
+        var original = key.GetValue(OriginalBlocklistValue) as string[];
+        if (original is null)
+        {
+            original = key.GetValue("URLBlocklist") as string[] ?? [];
+            key.SetValue(OriginalBlocklistValue, original, RegistryValueKind.MultiString);
+        }
+
+        var managed = _blockedDomains.Select(domain => $"*://[*.]{domain}/*");
+        var combined = original.Concat(managed).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (combined.Length > 0)
+            key.SetValue("URLBlocklist", combined, RegistryValueKind.MultiString);
+        else
+            key.DeleteValue("URLBlocklist", throwOnMissingValue: false);
     }
 }
