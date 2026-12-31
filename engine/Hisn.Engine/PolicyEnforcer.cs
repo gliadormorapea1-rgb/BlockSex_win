@@ -30,6 +30,10 @@ public sealed class PolicyEnforcer
     private readonly string _file;
     private string[] _blockedDomains = [];
     private string[] _blockedExecutables = [];
+    private JsonElement _siteRules;
+    private JsonElement _appRules;
+    private JsonElement _schedules;
+    private JsonElement _exceptions;
 
     public string[] BlockedDomains { get { lock (_sync) return _blockedDomains.ToArray(); } }
 
@@ -47,26 +51,40 @@ public sealed class PolicyEnforcer
         var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasVpnPolicy = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object;
         var enforceDomains = hasVpnPolicy && vpnPolicy.TryGetProperty("enforceDnsSinkhole", out var dnsToggle) && dnsToggle.ValueKind == JsonValueKind.True;
+        _siteRules = root.TryGetProperty("sites", out var siteArray) && siteArray.ValueKind == JsonValueKind.Array ? siteArray.Clone() : default;
+        _appRules = root.TryGetProperty("apps", out var appArray) && appArray.ValueKind == JsonValueKind.Array ? appArray.Clone() : default;
+        _schedules = root.TryGetProperty("schedules", out var scheduleArray) && scheduleArray.ValueKind == JsonValueKind.Array ? scheduleArray.Clone() : default;
+        _exceptions = root.TryGetProperty("tempExceptions", out var exceptionArray) && exceptionArray.ValueKind == JsonValueKind.Array ? exceptionArray.Clone() : default;
 
-        if (enforceDomains && root.TryGetProperty("sites", out var sites) && sites.ValueKind == JsonValueKind.Array)
+        var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
+        if (enforceDomains && _siteRules.ValueKind == JsonValueKind.Array)
         {
-            foreach (var site in sites.EnumerateArray())
+            foreach (var site in _siteRules.EnumerateArray())
             {
-                if (!site.TryGetProperty("enabled", out var enabled) || !enabled.GetBoolean()) continue;
-                if (!site.TryGetProperty("mode", out var mode) || mode.GetString() != "always") continue;
-                if (!site.TryGetProperty("domain", out var domainElement)) continue;
-                var domain = NormalizeDomain(domainElement.GetString());
+                if (!GetBool(site, "enabled") || IsTemporarilyExcepted(site, "site")) continue;
+                var mode = GetString(site, "mode");
+                var limit = GetInt(site, "dailyLimitMinutes");
+                var used = GetInt(site, "usedTodayMinutes");
+                var shouldBlock = mode == "always" || (mode == "schedule" && scheduleActive) ||
+                    (mode == "budget" && limit > 0 && used >= limit);
+                if (!shouldBlock) continue;
+                var domain = NormalizeDomain(GetString(site, "domain"));
                 if (domain is not null) domains.Add(domain);
             }
         }
 
-        if (root.TryGetProperty("apps", out var apps) && apps.ValueKind == JsonValueKind.Array)
+        if (_appRules.ValueKind == JsonValueKind.Array)
         {
-            foreach (var app in apps.EnumerateArray())
+            foreach (var app in _appRules.EnumerateArray())
             {
-                if (!app.TryGetProperty("enabled", out var enabled) || !enabled.GetBoolean()) continue;
-                if (!app.TryGetProperty("mode", out var mode) || mode.GetString() != "always") continue;
-                var fullPath = app.TryGetProperty("executablePath", out var pathElement) ? pathElement.GetString() : null;
+                if (!GetBool(app, "enabled") || IsTemporarilyExcepted(app, "app")) continue;
+                var mode = GetString(app, "mode");
+                var limit = GetInt(app, "dailyLimitMinutes");
+                var used = GetInt(app, "usedTodayMinutes");
+                var shouldBlock = mode == "always" || (mode == "schedule" && scheduleActive) ||
+                    (mode == "budget" && limit > 0 && used >= limit);
+                if (!shouldBlock) continue;
+                var fullPath = GetString(app, "executablePath");
                 if (!string.IsNullOrWhiteSpace(fullPath))
                 {
                     try
@@ -84,10 +102,10 @@ public sealed class PolicyEnforcer
                 }
                 else
                 {
-                    var exe = app.TryGetProperty("exeName", out var exeElement) ? exeElement.GetString() : null;
-                    if (string.IsNullOrWhiteSpace(exe) && app.TryGetProperty("processName", out var processElement))
-                        exe = processElement.GetString();
+                    var exe = GetString(app, "exeName");
+                    if (string.IsNullOrWhiteSpace(exe)) exe = GetString(app, "processName");
                     var clean = Path.GetFileName((exe ?? string.Empty).Trim());
+                    if (clean.Length is > 0 and <= 128 && !clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) clean += ".exe";
                     if (clean.Length is > 0 and <= 128 && clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
                         !ProtectedProcesses.Contains(clean))
                         executables.Add(clean);
@@ -122,8 +140,10 @@ public sealed class PolicyEnforcer
             ok = true,
             blockedDomains = _blockedDomains.Length,
             blockedExecutables = _blockedExecutables.Length,
-            appliedModes = new[] { "always" },
-            limitations = new[] { "Scheduled and daily-budget rules are not enforced by this engine build.", "Hosts-file domain blocks can be bypassed by VPN, encrypted DNS, or direct IP access." }
+            appliedModes = new[] { "always", "schedule", "budget-ui-counter" },
+            activeSchedule = scheduleActive,
+            temporaryExceptions = _exceptions.ValueKind == JsonValueKind.Array ? _exceptions.GetArrayLength() : 0,
+            limitations = new[] { "App budgets currently use the configured usedTodayMinutes counter; real process-runtime metering is not yet implemented.", "Site budgets use the configured usedTodayMinutes counter because browser domain time requires browser telemetry.", "Hosts-file domain blocks can be bypassed by VPN, encrypted DNS, or direct IP access." }
         };
     }
 
@@ -146,12 +166,116 @@ public sealed class PolicyEnforcer
         {
             while (await timer.WaitForNextTickAsync(ct))
             {
+                ReevaluateDynamicRules();
                 lock (_sync) ApplyHostsFile();
                 EnforceBlockedProcesses();
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
+
+    private void ReevaluateDynamicRules()
+    {
+        JsonElement root = default;
+        var hasVpnPolicy = false;
+        var vpnPolicy = default(JsonElement);
+        // Rebuild the effective sets from the last authenticated policy snapshot.
+        lock (_sync)
+        {
+            if (_siteRules.ValueKind != JsonValueKind.Array && _appRules.ValueKind != JsonValueKind.Array) return;
+            var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
+            foreach (var site in _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            {
+                if (!GetBool(site, "enabled") || IsTemporarilyExcepted(site, "site")) continue;
+                var mode = GetString(site, "mode");
+                var limit = GetInt(site, "dailyLimitMinutes");
+                var used = GetInt(site, "usedTodayMinutes");
+                if (mode != "always" && !(mode == "schedule" && scheduleActive) && !(mode == "budget" && limit > 0 && used >= limit)) continue;
+                var domain = NormalizeDomain(GetString(site, "domain"));
+                if (domain is not null) domains.Add(domain);
+            }
+            foreach (var app in _appRules.ValueKind == JsonValueKind.Array ? _appRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            {
+                if (!GetBool(app, "enabled") || IsTemporarilyExcepted(app, "app")) continue;
+                var mode = GetString(app, "mode");
+                var limit = GetInt(app, "dailyLimitMinutes");
+                var used = GetInt(app, "usedTodayMinutes");
+                if (mode != "always" && !(mode == "schedule" && scheduleActive) && !(mode == "budget" && limit > 0 && used >= limit)) continue;
+                var fullPath = GetString(app, "executablePath");
+                if (!string.IsNullOrWhiteSpace(fullPath))
+                {
+                    try { var normalized = Path.GetFullPath(fullPath.Trim()); if (Path.IsPathFullyQualified(normalized) && normalized.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !ProtectedProcesses.Contains(Path.GetFileName(normalized))) executables.Add(normalized); }
+                    catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { _logger.LogWarning("Ignoring invalid executable path: {Path}", fullPath); }
+                }
+                else
+                {
+                    var exe = GetString(app, "exeName");
+                    if (string.IsNullOrWhiteSpace(exe)) exe = GetString(app, "processName");
+                    var clean = Path.GetFileName((exe ?? string.Empty).Trim());
+                    if (clean.Length > 0 && !clean.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) clean += ".exe";
+                    if (clean.Length is > 0 and <= 128 && !ProtectedProcesses.Contains(clean)) executables.Add(clean);
+                }
+            }
+            _blockedDomains = domains.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            _blockedExecutables = executables.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            SavePolicy();
+        }
+    }
+
+    private bool IsTemporarilyExcepted(JsonElement rule, string type)
+    {
+        if (_exceptions.ValueKind != JsonValueKind.Array) return false;
+        var id = GetString(rule, "id");
+        var domain = GetString(rule, "domain");
+        var exe = GetString(rule, "exeName");
+        var path = GetString(rule, "executablePath");
+        var process = GetString(rule, "processName");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var exception in _exceptions.EnumerateArray())
+        {
+            if (GetString(exception, "targetType") != type) continue;
+            if (GetLong(exception, "expiresAt") <= now) continue;
+            var target = GetString(exception, "target") ?? string.Empty;
+            if (string.Equals(target, id, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(target, domain, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(target, exe, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(target, process, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(path) && string.Equals(target, Path.GetFileNameWithoutExtension(path), StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsBlockingScheduleActive(JsonElement schedules, DateTime now)
+    {
+        if (schedules.ValueKind != JsonValueKind.Array) return false;
+        foreach (var slot in schedules.EnumerateArray())
+        {
+            if (!GetBool(slot, "enabled") || GetString(slot, "mode") == "break") continue;
+            if (!TimeSpan.TryParse(GetString(slot, "startTime"), out var start) ||
+                !TimeSpan.TryParse(GetString(slot, "endTime"), out var end)) continue;
+            if (!slot.TryGetProperty("days", out var days) || days.ValueKind != JsonValueKind.Array) continue;
+            var current = now.TimeOfDay;
+            var day = (int)now.DayOfWeek;
+            var active = start <= end
+                ? days.EnumerateArray().Any(d => d.TryGetInt32(out var n) && n == day) && current >= start && current < end
+                : (days.EnumerateArray().Any(d => d.TryGetInt32(out var n) && n == day) && current >= start) ||
+                  (days.EnumerateArray().Any(d => d.TryGetInt32(out var n) && n == (day + 6) % 7) && current < end);
+            if (active) return true;
+        }
+        return false;
+    }
+
+    private static bool GetBool(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    private static string? GetString(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static int GetInt(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.TryGetInt32(out var n) ? n : 0;
+    private static long GetLong(JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.TryGetInt64(out var n) ? n : 0;
 
     private void EnforceBlockedProcesses()
     {
