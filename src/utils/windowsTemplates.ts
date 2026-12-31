@@ -552,6 +552,8 @@ function Enforce-Apps {
   $today = (Get-Date).ToString("yyyy-MM-dd")
   $usage = Load-UsageMap
   $usageChanged = $false
+  # Count wall-clock usage once per app per daemon tick, not once per process instance.
+  $budgetSeen = @{}
 
   $procs = Get-Process -ErrorAction SilentlyContinue
   foreach ($proc in $procs) {
@@ -575,9 +577,14 @@ function Enforce-Apps {
         $reason = "محظور أثناء جدول التركيز / القفل الصارم"
       } elseif ($mode -eq "budget") {
         $uKey = "$today|$($app.id)"
-        $usedSec = if ($usage.ContainsKey($uKey)) { [int]$usage[$uKey] + 1 } else { 1 }
-        $usage[$uKey] = $usedSec
-        $usageChanged = $true
+        if (-not $budgetSeen.ContainsKey([string]$app.id)) {
+          $usedSec = if ($usage.ContainsKey($uKey)) { [int]$usage[$uKey] + 1 } else { 1 }
+          $usage[$uKey] = $usedSec
+          $budgetSeen[[string]$app.id] = $true
+          $usageChanged = $true
+        } else {
+          $usedSec = [int]$usage[$uKey]
+        }
         $limitSec = ([int]$app.dailyLimitMinutes) * 60
         if ($usedSec -ge $limitSec) {
           $shouldKill = $true
