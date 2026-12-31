@@ -361,7 +361,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             _familyDnsEnabled = saved.FamilyDnsEnabled;
             _blockBrowserProxy = saved.BlockBrowserProxy;
             _blockDoh = saved.BlockDoh;
-            _vpnPolicy = saved.VpnPolicy;
+            _vpnPolicy = saved.VpnPolicy ?? default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
         {
@@ -377,7 +377,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             Directory.CreateDirectory(directory);
             var payload = JsonSerializer.SerializeToUtf8Bytes(new EngineSettingsSnapshot(
                 _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled,
-                _blockBrowserProxy, _blockDoh, _vpnPolicy));
+                _blockBrowserProxy, _blockDoh, _vpnPolicy.ValueKind == JsonValueKind.Undefined ? null : _vpnPolicy));
             var protectedBytes = ProtectedData.Protect(payload, null, DataProtectionScope.LocalMachine);
             var temporaryPath = _settingsPath + ".new";
             File.WriteAllBytes(temporaryPath, protectedBytes);
@@ -394,7 +394,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             File.Move(temporaryPath, _settingsPath, overwrite: true);
             CryptographicOperations.ZeroMemory(payload);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidOperationException)
         {
             logger.LogError(ex, "Unable to persist engine settings.");
         }
@@ -407,7 +407,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         bool FamilyDnsEnabled,
         bool BlockBrowserProxy,
         bool BlockDoh,
-        JsonElement VpnPolicy);
+        JsonElement? VpnPolicy);
 
     private string CreateSessionToken()
     {
