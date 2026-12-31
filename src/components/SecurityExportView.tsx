@@ -104,30 +104,6 @@ export function SecurityExportView({
     }
   };
 
-  const handleClearPassword = async () => {
-    if (!(await confirmCurrentPassword('إزالة كلمة المرور'))) return;
-    onUpdatePolicy(
-      (prev) => ({
-        ...prev,
-        adminAuth: {
-          algorithm: 'PBKDF2-HMAC-SHA256',
-          iterations: 120000,
-          saltHex: '',
-          hashHex: '',
-          recoveryHashHex: '',
-          hasPassword: false,
-        },
-      }),
-      {
-        type: 'policy_change',
-        target: 'adminAuth',
-        detail: 'إزالة كلمة مرور المشرف من السياسة المُصدَّرة.',
-        severity: 'warn',
-      }
-    );
-    onNotify('تمت إزالة كلمة المرور من السياسة.');
-  };
-
   const handleCopy = async (text: string, msg: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -458,15 +434,7 @@ export function SecurityExportView({
                   ? 'تحديث كلمة المرور'
                   : 'تشفير وتضمين كلمة المرور'}
               </button>
-              {policy.adminAuth.hasPassword && (
-                <button
-                  type="button"
-                  onClick={handleClearPassword}
-                  className="rounded-lg border border-[#E2E6EC] dark:border-[#223047] px-3.5 py-2 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                >
-                  إزالة كلمة المرور
-                </button>
-              )}
+
             </div>
           </div>
         </section>
