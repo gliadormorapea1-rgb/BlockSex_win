@@ -16,6 +16,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly PasswordVault _passwordVault = new();
     private readonly PolicyEnforcer _policyEnforcer = new(policyLogger);
     private readonly VpnFirewallManager _vpnFirewall = new(vpnLogger);
+    private readonly FamilyDnsManager _familyDns = new(logger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
@@ -188,7 +189,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _blockDoh = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockDohDot", out var dohToggle) && dohToggle.ValueKind == JsonValueKind.True;
                 _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
+                var familyDnsResult = await _familyDns.ApplyAsync(_familyDnsEnabled, ct);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult, familyDns = familyDnsResult }));
             }
             else
             {
@@ -201,7 +203,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _blockDoh = true;
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
+                var familyDnsResult = await _familyDns.ApplyAsync(false, ct);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { clearResult, familyDns = familyDnsResult }));
             }
             return;
         }
