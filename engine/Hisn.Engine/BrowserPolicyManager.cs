@@ -198,13 +198,13 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
             BackupValueIfNeeded(filter, "Block");
             BackupValueIfNeeded(filter, "Exceptions");
             var originalBlock = filter.GetValue(BackupPrefix + "Block_Data") as string[] ?? [];
-            var managedBlock = _allowlistMode ? new[] { "*" } : _blockedDomains.Select(d => d);
+            var managedBlock = _allowlistMode ? new[] { "*" } : _blockedDomains.Select(d => $"*://*.{d}/*");
             var blocks = originalBlock.Concat(managedBlock).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (blocks.Length > 0) filter.SetValue("Block", blocks, RegistryValueKind.MultiString);
             else filter.DeleteValue("Block", false);
 
             var originalExceptions = filter.GetValue(BackupPrefix + "Exceptions_Data") as string[] ?? [];
-            var managedExceptions = _allowlistMode ? _allowlistDomains.Select(d => d) : Array.Empty<string>();
+            var managedExceptions = _allowlistMode ? _allowlistDomains.Select(d => $"*://*.{d}/*") : Array.Empty<string>();
             var exceptions = originalExceptions.Concat(managedExceptions).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (exceptions.Length > 0) filter.SetValue("Exceptions", exceptions, RegistryValueKind.MultiString);
             else filter.DeleteValue("Exceptions", false);
