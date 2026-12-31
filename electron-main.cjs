@@ -29,7 +29,10 @@ function sendPipeRequest(payload) {
     socket.once("connect", () => {
       connected = true;
       socket.write(JSON.stringify(payload) + "\n", (error) => {
-        if (error) finish(error);
+        if (error) {
+          error.connected = connected;
+          finish(error);
+        }
       });
     });
     socket.on("data", (chunk) => {
