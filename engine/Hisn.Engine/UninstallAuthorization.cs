@@ -47,10 +47,39 @@ internal static class UninstallAuthorization
             dialog.ClearPassword();
             var result = SendCommand(new { command = "verifyPassword", password });
             password = string.Empty;
-            if (!result.TryGetProperty("valid", out var valid) || !valid.GetBoolean()) return 3;
-            if (!result.TryGetProperty("sessionToken", out var tokenElement) || string.IsNullOrWhiteSpace(tokenElement.GetString())) return 4;
+            if (!result.TryGetProperty("valid", out var valid) || !valid.GetBoolean())
+            {
+                MessageBox.Show("كلمة مرور المشرف غير صحيحة، أو أن المحاولات متوقفة مؤقتًا. استخدم كلمة المرور الحالية التي تعمل بها داخل التطبيق.",
+                    "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 3;
+            }
+            if (!result.TryGetProperty("sessionToken", out var tokenElement) || string.IsNullOrWhiteSpace(tokenElement.GetString()))
+            {
+                MessageBox.Show("تم قبول كلمة المرور، لكن خدمة الحماية لم تُصدر جلسة إزالة. أعد تشغيل الجهاز وحاول مرة أخرى.",
+                    "Hisn Windows", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 4;
+            }
+
             var cleanup = SendCommand(new { command = "clearPolicy", sessionToken = tokenElement.GetString() });
-            if (!cleanup.TryGetProperty("ok", out var cleanupOk) || !cleanupOk.GetBoolean()) return 4;
+            if (!cleanup.TryGetProperty("ok", out var cleanupOk) || !cleanupOk.GetBoolean())
+            {
+                var detail = "تعذر استرجاع بعض إعدادات الحماية إلى حالتها السابقة.";
+                if (cleanup.TryGetProperty("familyDns", out var dnsResult) &&
+                    dnsResult.ValueKind == JsonValueKind.Object &&
+                    dnsResult.TryGetProperty("message", out var dnsMessage) &&
+                    !string.IsNullOrWhiteSpace(dnsMessage.GetString()))
+                    detail += "\\n" + dnsMessage.GetString();
+
+                var choice = MessageBox.Show(
+                    "تم قبول كلمة المرور بنجاح، لكن حدثت مشكلة أثناء تنظيف بعض إعدادات الحماية.\\n\\n" +
+                    detail +
+                    "\\n\\nيمكنك إلغاء الإزالة للمحاولة لاحقًا، أو المتابعة مع الاحتفاظ بنسخة إعدادات DNS الاحتياطية في ProgramData\\\\HisnWindows\\\\Policy.",
+                    "Hisn Windows - تنبيه قبل الإزالة",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2);
+                return choice == DialogResult.Yes ? 0 : 5;
+            }
             return 0;
         }
         catch (Exception ex)
