@@ -96,3 +96,11 @@ export function downloadTextFile(filename: string, content: string, mime = 'text
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+
+/** Verify an administrator password against the stored PBKDF2 credentials. */
+export async function verifyAdminPassword(password: string, auth: AdminAuth): Promise<boolean> {
+  if (!auth.hasPassword || !auth.saltHex || !auth.hashHex || !password) return false;
+  const candidate = await pbkdf2Sha256Hex(password, auth.saltHex, auth.iterations || 120000);
+  return timingSafeEqualHex(candidate, auth.hashHex);
+}
