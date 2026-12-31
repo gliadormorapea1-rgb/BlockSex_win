@@ -329,6 +329,8 @@ public sealed class PolicyEnforcer
         try
         {
             var hostsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
+            if (File.Exists(hostsPath))
+                RepairLegacyHostsAcl(hostsPath);
             var current = File.Exists(hostsPath) ? File.ReadAllText(hostsPath) : string.Empty;
             var start = current.IndexOf(BeginMarker, StringComparison.Ordinal);
             if (start >= 0)
@@ -367,6 +369,61 @@ public sealed class PolicyEnforcer
         {
             _logger.LogError(ex, "Unable to apply managed Windows hosts policy.");
         }
+    }
+
+    // Older generated builds applied explicit DENY ACEs to the hosts file for
+    // BUILTIN\Users and BUILTIN\Administrators. Repair those legacy entries while
+    // preserving unrelated ACEs and the existing file owner.
+    private static void RepairLegacyHostsAcl(string path)
+    {
+        var info = new FileInfo(path);
+        var security = info.GetAccessControl();
+        var usersSid = new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null);
+        var adminsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        var systemSid = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        var changed = false;
+
+        var rules = security.GetAccessRules(true, false, typeof(SecurityIdentifier));
+        foreach (FileSystemAccessRule rule in rules)
+        {
+            if (rule.AccessControlType != AccessControlType.Deny ||
+                rule.IdentityReference is not SecurityIdentifier sid ||
+                (!sid.Equals(usersSid) && !sid.Equals(adminsSid)))
+                continue;
+
+            var legacyRights = sid.Equals(usersSid)
+                ? FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.WriteData | FileSystemRights.AppendData
+                : FileSystemRights.Delete | FileSystemRights.DeleteSubdirectoriesAndFiles |
+                  FileSystemRights.WriteData | FileSystemRights.AppendData;
+            if ((rule.FileSystemRights & legacyRights) != 0)
+            {
+                security.RemoveAccessRuleSpecific(rule);
+                changed = true;
+            }
+        }
+
+        var hasSystemFullControl = false;
+        foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+        {
+            if (rule.AccessControlType == AccessControlType.Allow &&
+                rule.IdentityReference is SecurityIdentifier sid &&
+                sid.Equals(systemSid) &&
+                (rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl)
+            {
+                hasSystemFullControl = true;
+                break;
+            }
+        }
+
+        if (!hasSystemFullControl)
+        {
+            security.SetAccessRule(new FileSystemAccessRule(systemSid,
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            changed = true;
+        }
+
+        if (changed)
+            info.SetAccessControl(security);
     }
 
     private void SavePolicy()
