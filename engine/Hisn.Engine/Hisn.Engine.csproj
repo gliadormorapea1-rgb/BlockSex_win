@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Hisn.Engine</AssemblyName>
     <RootNamespace>Hisn.Engine</RootNamespace>
   </PropertyGroup>
