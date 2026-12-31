@@ -20,6 +20,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
     private bool _blockVpnExtensions;
+    private bool _familyDnsEnabled;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -59,7 +60,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions);
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -178,7 +179,9 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                     : Array.Empty<string>();
                 _blockVpnExtensions = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockProxyExtensions", out var extensionToggle) && extensionToggle.ValueKind == JsonValueKind.True;
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions);
+                _familyDnsEnabled = vpnPolicy.ValueKind == JsonValueKind.Object &&
+                    vpnPolicy.TryGetProperty("familyDnsEnabled", out var familyDns) && familyDns.ValueKind == JsonValueKind.True;
+                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult }));
             }
             else
@@ -187,6 +190,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _allowlistMode = false;
                 _allowlistDomains = [];
                 _blockVpnExtensions = false;
+                _familyDnsEnabled = false;
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 await writer.WriteLineAsync(JsonSerializer.Serialize(clearResult));
