@@ -148,6 +148,32 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             return;
         }
 
+        if (string.Equals(command, "changePassword", StringComparison.Ordinal))
+        {
+            var currentPassword = root.TryGetProperty("currentPassword", out var currentElement) ? currentElement.GetString() : null;
+            var newPassword = root.TryGetProperty("newPassword", out var newElement) ? newElement.GetString() : null;
+            try
+            {
+                if (!_passwordVault.ChangePassword(currentPassword ?? string.Empty, newPassword ?? string.Empty))
+                {
+                    await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "كلمة المرور الحالية غير صحيحة أو تم إيقاف المحاولات مؤقتًا." }));
+                    return;
+                }
+                _sessions.Clear();
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, message = "تم تغيير كلمة المرور. سجّل الدخول مرة أخرى." }));
+            }
+            catch (ArgumentException ex)
+            {
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = ex.Message }));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+            {
+                logger.LogError(ex, "Administrator password change failed.");
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "تعذر حفظ كلمة المرور الجديدة." }));
+            }
+            return;
+        }
+
         if (string.Equals(command, "refreshSession", StringComparison.Ordinal))
         {
             var token = root.TryGetProperty("sessionToken", out var tokenElement) ? tokenElement.GetString() : null;
