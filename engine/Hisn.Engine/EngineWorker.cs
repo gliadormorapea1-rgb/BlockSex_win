@@ -4,6 +4,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Security.Cryptography;
+using System.Collections.Concurrent;
 
 namespace Hisn.Engine;
 
@@ -13,6 +14,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly FirewallManager _firewall = new(logger);
     private readonly BrowserPolicyManager _browserPolicies = new(browserLogger);
     private readonly PasswordVault _passwordVault = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -118,7 +120,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 if (_passwordVault.IsConfigured)
                     throw new InvalidOperationException("Administrator password is already configured.");
                 _passwordVault.SetPassword(newPassword ?? string.Empty);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, configured = true }));
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, configured = true, sessionToken = CreateSessionToken() }));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException or CryptographicException)
             {
@@ -132,7 +134,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         {
             var candidate = root.TryGetProperty("password", out var candidateElement) ? candidateElement.GetString() : null;
             var valid = _passwordVault.IsConfigured && _passwordVault.Verify(candidate ?? string.Empty);
-            await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, valid }));
+            await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, valid, sessionToken = valid ? CreateSessionToken() : null }));
             return;
         }
 
@@ -140,9 +142,10 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             string.Equals(command, "unblockIp", StringComparison.Ordinal))
         {
             var candidate = root.TryGetProperty("password", out var candidateElement) ? candidateElement.GetString() : null;
-            if (!_passwordVault.IsConfigured || !_passwordVault.Verify(candidate ?? string.Empty))
+            var token = root.TryGetProperty("sessionToken", out var tokenElement) ? tokenElement.GetString() : null;
+            if (!IsValidSessionToken(token) && (!_passwordVault.IsConfigured || !_passwordVault.Verify(candidate ?? string.Empty)))
             {
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "A valid administrator password is required." }));
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "A valid administrator password or active session is required." }));
                 return;
             }
         }
@@ -174,6 +177,21 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         }
 
         await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "Unknown command." }));
+    }
+
+    private string CreateSessionToken()
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        _sessions[token] = DateTimeOffset.UtcNow.AddMinutes(10);
+        return token;
+    }
+
+    private bool IsValidSessionToken(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || !_sessions.TryGetValue(token, out var expires)) return false;
+        if (expires > DateTimeOffset.UtcNow) return true;
+        _sessions.TryRemove(token, out _);
+        return false;
     }
 
     private static bool IsAdministratorClient(NamedPipeServerStream pipe)
