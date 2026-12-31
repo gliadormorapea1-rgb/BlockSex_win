@@ -61,6 +61,7 @@ public sealed class PolicyEnforcer
         _schedules = root.TryGetProperty("schedules", out var scheduleArray) && scheduleArray.ValueKind == JsonValueKind.Array ? scheduleArray.Clone() : default;
         _exceptions = root.TryGetProperty("tempExceptions", out var exceptionArray) && exceptionArray.ValueKind == JsonValueKind.Array ? exceptionArray.Clone() : default;
 
+        _lastUsageSampleUtc = DateTime.UtcNow;
         var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
         if (enforceDomains && _siteRules.ValueKind == JsonValueKind.Array)
         {
