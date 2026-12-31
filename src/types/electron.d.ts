@@ -12,16 +12,16 @@ declare global {
         managedBrowsers?: string[];
         error?: string;
       }>;
-      setPassword: (password: string) => Promise<{ ok: boolean; configured?: boolean; error?: string }>;
-      verifyPassword: (password: string) => Promise<{ ok: boolean; valid?: boolean; error?: string }>;
-      blockIp: (ip: string, password: string) => Promise<{
+      setPassword: (password: string) => Promise<{ ok: boolean; configured?: boolean; sessionToken?: string; error?: string }>;
+      verifyPassword: (password: string) => Promise<{ ok: boolean; valid?: boolean; sessionToken?: string; error?: string }>;
+      blockIp: (ip: string, password?: string, sessionToken?: string) => Promise<{
         ok: boolean;
         ip?: string;
         rule?: string;
         message?: string;
         error?: string;
       }>;
-      unblockIp: (ip: string, password: string) => Promise<{
+      unblockIp: (ip: string, password?: string, sessionToken?: string) => Promise<{
         ok: boolean;
         ip?: string;
         message?: string;
