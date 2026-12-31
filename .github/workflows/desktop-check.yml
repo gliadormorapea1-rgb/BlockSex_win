@@ -1,10 +1,12 @@
-name: Windows desktop checks
+name: Windows desktop installer
 
 on:
   push:
     branches: [rebuild/native-windows-engine]
     paths:
       - "src/**"
+      - "engine/**"
+      - "installer/**"
       - "electron-main.cjs"
       - "electron-preload.cjs"
       - "package.json"
@@ -14,6 +16,8 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "engine/**"
+      - "installer/**"
       - "electron-main.cjs"
       - "electron-preload.cjs"
       - "package.json"
@@ -26,16 +30,29 @@ permissions:
   contents: read
 
 jobs:
-  desktop:
+  build-installer:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Install dependencies
+      - name: Restore and publish Windows service
+        run: |
+          dotnet restore engine/Hisn.Engine/Hisn.Engine.csproj
+          dotnet publish engine/Hisn.Engine/Hisn.Engine.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output engine/publish
+      - name: Install desktop dependencies
         run: bun install
       - name: TypeScript check
         run: bun run lint
-      - name: Build desktop UI
-        run: bun run build
+      - name: Build single Windows installer
+        run: bun run desktop:dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hisn-Windows-Setup-Preview
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
