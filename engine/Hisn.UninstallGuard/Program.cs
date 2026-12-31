@@ -96,9 +96,9 @@ internal static class Program
                 {
                     return SendCommand(new { command = "status" });
                 }
-                catch (Exception ex) when (ex is IOException or TimeoutException)
+                catch (Exception retryException) when (retryException is IOException or TimeoutException)
                 {
-                    lastError = ex;
+                    lastError = retryException;
                     Thread.Sleep(1000);
                 }
             }
