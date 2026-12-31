@@ -190,7 +190,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                     vpnPolicy.TryGetProperty("blockDohDot", out var dohToggle) && dohToggle.ValueKind == JsonValueKind.True;
                 _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
                 var familyDnsResult = await _familyDns.ApplyAsync(_familyDnsEnabled, ct);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, siteAndApp = siteAndAppResult, vpn = vpnResult, familyDns = familyDnsResult }));
+                var familyDnsOk = JsonSerializer.SerializeToElement(familyDnsResult).GetProperty("ok").GetBoolean();
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = familyDnsOk, siteAndApp = siteAndAppResult, vpn = vpnResult, familyDns = familyDnsResult }));
             }
             else
             {
@@ -204,7 +205,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 var familyDnsResult = await _familyDns.ApplyAsync(false, ct);
-                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = true, message = "Managed policies and firewall rules cleared.", familyDns = familyDnsResult }));
+                var familyDnsOk = JsonSerializer.SerializeToElement(familyDnsResult).GetProperty("ok").GetBoolean();
+                await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = familyDnsOk, message = "Managed policies and firewall rules cleared.", familyDns = familyDnsResult }));
             }
             return;
         }
