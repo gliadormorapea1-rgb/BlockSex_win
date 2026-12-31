@@ -105,7 +105,7 @@ export default function App() {
   useEffect(() => {
     if (!authenticated || !window.hisnEngine) return;
     let timer = window.setTimeout(() => { setAuthenticated(false); setAdminSessionToken(null); }, 10 * 60 * 1000);
-    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setAuthenticated(false), 10 * 60 * 1000); };
+    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { setAuthenticated(false); setAdminSessionToken(null); }, 10 * 60 * 1000); };
     const events: Array<keyof WindowEventMap> = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll'];
     events.forEach((event) => window.addEventListener(event, reset, { passive: true }));
     return () => { window.clearTimeout(timer); events.forEach((event) => window.removeEventListener(event, reset)); };
@@ -136,7 +136,7 @@ export default function App() {
   useEffect(() => {
     if (!authenticated || !adminSessionToken || !window.hisnEngine) return;
     let active = true;
-    void window.hisnEngine.applyPolicy({ sites: policy.sites, apps: policy.apps }, adminSessionToken)
+    void window.hisnEngine.applyPolicy({ sites: policy.sites, apps: policy.apps, vpn: policy.vpn }, adminSessionToken)
       .then((result) => {
         if (active && !result.ok) setToast(result.error || 'تعذر تطبيق سياسة المواقع والتطبيقات.');
       })
@@ -144,7 +144,7 @@ export default function App() {
         if (active) setToast(error instanceof Error ? error.message : 'تعذر الاتصال بمحرك تطبيق السياسات.');
       });
     return () => { active = false; };
-  }, [authenticated, adminSessionToken, policy.sites, policy.apps]);
+  }, [authenticated, adminSessionToken, policy.sites, policy.apps, policy.vpn]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
