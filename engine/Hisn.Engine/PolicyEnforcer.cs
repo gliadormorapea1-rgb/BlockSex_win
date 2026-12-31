@@ -159,6 +159,9 @@ public sealed class PolicyEnforcer
         {
             _blockedDomains = [];
             _blockedExecutables = [];
+            _appUsageSeconds.Clear();
+            _usageDate = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
+            _lastUsageSampleUtc = DateTime.UtcNow;
             _siteRules = default;
             _appRules = default;
             _schedules = default;
