@@ -26,6 +26,17 @@ using (var identity = WindowsIdentity.GetCurrent())
     }
 }
 
+if (args.Any(arg => string.Equals(arg, "--authorize-upgrade", StringComparison.OrdinalIgnoreCase)))
+{
+    var result = 4;
+    var dialogThread = new Thread(() => result = UninstallAuthorization.RunUpgrade());
+    dialogThread.SetApartmentState(ApartmentState.STA);
+    dialogThread.Start();
+    dialogThread.Join();
+    Environment.ExitCode = result;
+    return;
+}
+
 if (args.Any(arg => string.Equals(arg, "--authorize-uninstall", StringComparison.OrdinalIgnoreCase)))
 {
     var result = 4;
