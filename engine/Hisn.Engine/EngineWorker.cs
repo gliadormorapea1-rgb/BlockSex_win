@@ -19,6 +19,10 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     private readonly FamilyDnsManager _familyDns = new(familyDnsLogger);
     private readonly ConcurrentDictionary<string, DateTimeOffset> _sessions = new();
     private readonly SemaphoreSlim _requestGate = new SemaphoreSlim(1, 1);
+    private readonly string _settingsPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "HisnWindows", "Policy", "engine-settings.bin");
+    private JsonElement _vpnPolicy;
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
     private bool _blockVpnExtensions;
@@ -30,7 +34,13 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
     {
         logger.LogInformation("Hisn Windows Engine started.");
 
-        _browserPolicies.SetBlockedDomains(_policyEnforcer.BlockedDomains);
+        LoadPersistedSettings();
+        _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains,
+            _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
+        if (_vpnPolicy.ValueKind == JsonValueKind.Object)
+            await _vpnFirewall.ApplyAsync(_vpnPolicy, stoppingToken);
+        if (_familyDnsEnabled)
+            await _familyDns.ApplyAsync(true, stoppingToken);
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
         var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
         var activeClients = new ConcurrentDictionary<int, Task>();
@@ -267,6 +277,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                     vpnPolicy.TryGetProperty("blockBrowserVpnFlags", out var browserVpn) && browserVpn.ValueKind == JsonValueKind.True;
                 _blockDoh = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockDohDot", out var dohToggle) && dohToggle.ValueKind == JsonValueKind.True;
+                _vpnPolicy = vpnPolicy.ValueKind == JsonValueKind.Object ? vpnPolicy.Clone() : default;
+                SavePersistedSettings();
                 _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
                 var familyDnsResult = await _familyDns.ApplyAsync(_familyDnsEnabled, ct);
                 var familyDnsOk = JsonSerializer.SerializeToElement(familyDnsResult).GetProperty("ok").GetBoolean();
@@ -281,6 +293,8 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _familyDnsEnabled = false;
                 _blockBrowserProxy = false;
                 _blockDoh = true;
+                _vpnPolicy = default;
+                SavePersistedSettings();
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
                 var familyDnsResult = await _familyDns.ApplyAsync(false, ct);
@@ -330,6 +344,70 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
 
         await writer.WriteLineAsync(JsonSerializer.Serialize(new { ok = false, error = "Unknown command." }));
     }
+
+    private void LoadPersistedSettings()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath)) return;
+            var protectedBytes = File.ReadAllBytes(_settingsPath);
+            var payload = ProtectedData.Unprotect(protectedBytes, null, DataProtectionScope.LocalMachine);
+            var saved = JsonSerializer.Deserialize<EngineSettingsSnapshot>(payload);
+            CryptographicOperations.ZeroMemory(payload);
+            if (saved is null) return;
+            _allowlistMode = saved.AllowlistMode;
+            _allowlistDomains = saved.AllowlistDomains ?? [];
+            _blockVpnExtensions = saved.BlockVpnExtensions;
+            _familyDnsEnabled = saved.FamilyDnsEnabled;
+            _blockBrowserProxy = saved.BlockBrowserProxy;
+            _blockDoh = saved.BlockDoh;
+            _vpnPolicy = saved.VpnPolicy;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException)
+        {
+            logger.LogError(ex, "Unable to load persisted engine settings; preserving the existing on-machine policy artifacts.");
+        }
+    }
+
+    private void SavePersistedSettings()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(_settingsPath)!;
+            Directory.CreateDirectory(directory);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new EngineSettingsSnapshot(
+                _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled,
+                _blockBrowserProxy, _blockDoh, _vpnPolicy));
+            var protectedBytes = ProtectedData.Protect(payload, null, DataProtectionScope.LocalMachine);
+            var temporaryPath = _settingsPath + ".new";
+            File.WriteAllBytes(temporaryPath, protectedBytes);
+
+            var fileSecurity = new FileSecurity();
+            fileSecurity.SetAccessRuleProtection(true, false);
+            fileSecurity.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            fileSecurity.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+                FileSystemRights.FullControl, AccessControlType.Allow));
+            new FileInfo(temporaryPath).SetAccessControl(fileSecurity);
+            File.Move(temporaryPath, _settingsPath, overwrite: true);
+            CryptographicOperations.ZeroMemory(payload);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            logger.LogError(ex, "Unable to persist engine settings.");
+        }
+    }
+
+    private sealed record EngineSettingsSnapshot(
+        bool AllowlistMode,
+        string[]? AllowlistDomains,
+        bool BlockVpnExtensions,
+        bool FamilyDnsEnabled,
+        bool BlockBrowserProxy,
+        bool BlockDoh,
+        JsonElement VpnPolicy);
 
     private string CreateSessionToken()
     {
