@@ -16,7 +16,7 @@
     CreateDirectory "$INSTDIR\resources\engine\upgrade-helper"
     CopyFiles /SILENT "$PLUGINSDIR\hisn-upgrade-engine\*.*" "$INSTDIR\resources\engine\upgrade-helper"
     IfErrors upgrade_helper_copy_failed
-    !ifexist "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
+    !if /FileExists "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
       SetOutPath "$PLUGINSDIR"
       File /oname=HisnWindows-Upgrade-Uninstaller.exe "${PROJECT_DIR}\installer\upgrade-uninstaller.exe"
       CopyFiles /SILENT "$PLUGINSDIR\HisnWindows-Upgrade-Uninstaller.exe" "$INSTDIR\${UNINSTALL_FILENAME}"
