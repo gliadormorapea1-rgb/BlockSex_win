@@ -44,8 +44,7 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
         }
 
         // Replace only our own named rules; do not touch other firewall policy.
-        foreach (var known in KnownRuleNames())
-            await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", $"name={Prefix}{known}"], ct);
+        await RunNetshAsync(["advfirewall", "firewall", "delete", "rule", "group=HisnWindows VPN Guard"], ct);
 
         var applied = new List<string>();
         foreach (var rule in rules)
@@ -53,7 +52,7 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
             var name = Prefix + rule.Name;
             var result = await RunNetshAsync(
                 ["advfirewall", "firewall", "add", "rule",
-                 $"name={name}", "dir=out", "action=block", $"protocol={rule.Protocol}",
+                 $"name={name}", "group=HisnWindows VPN Guard", "dir=out", "action=block", $"protocol={rule.Protocol}",
                  $"remoteport={rule.Port}", "profile=any", "enable=yes"], ct);
             if (result.ExitCode == 0) applied.Add(rule.Name);
             else logger.LogWarning("Unable to install VPN guard rule {Rule}: {Error}", rule.Name, result.Error);
@@ -62,7 +61,7 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
         if (GetBool(vpn, "blockIpsec"))
         {
             var result = await RunNetshAsync(
-                ["advfirewall", "firewall", "add", "rule", $"name={Prefix}IPsec ESP",
+                ["advfirewall", "firewall", "add", "rule", $"name={Prefix}IPsec ESP", "group=HisnWindows VPN Guard",
                  "dir=out", "action=block", "protocol=50", "profile=any", "enable=yes"], ct);
             if (result.ExitCode == 0) applied.Add("IPsec ESP");
         }
@@ -70,7 +69,7 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
         if (GetBool(vpn, "blockPptpL2tp"))
         {
             var result = await RunNetshAsync(
-                ["advfirewall", "firewall", "add", "rule", $"name={Prefix}PPTP GRE",
+                ["advfirewall", "firewall", "add", "rule", $"name={Prefix}PPTP GRE", "group=HisnWindows VPN Guard",
                  "dir=out", "action=block", "protocol=47", "profile=any", "enable=yes"], ct);
             if (result.ExitCode == 0) applied.Add("PPTP GRE");
         }
@@ -91,18 +90,8 @@ public sealed class VpnFirewallManager(ILogger<VpnFirewallManager> logger)
     private async Task AddIpRuleAsync(string ip, CancellationToken ct)
     {
         var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ip)))[..16];
-        await RunNetshAsync(["advfirewall", "firewall", "add", "rule", $"name=HisnWindows VPN Guard IP {digest}",
+        await RunNetshAsync(["advfirewall", "firewall", "add", "rule", $"name=HisnWindows VPN Guard IP {digest}", "group=HisnWindows VPN Guard",
             "dir=out", "action=block", $"remoteip={ip}", "profile=any", "enable=yes"], ct);
-    }
-
-    private static IEnumerable<string> KnownRuleNames()
-    {
-        return new[]
-        {
-            "OpenVPN UDP", "OpenVPN TCP", "WireGuard", "IPsec IKE", "IPsec NAT-T",
-            "PPTP", "L2TP", "Cloudflare WARP", "Shadowsocks TCP", "Shadowsocks UDP",
-            "QUIC", "DNS over TLS", "IPsec ESP", "PPTP GRE"
-        }.Concat(Enumerable.Range(1, 65535).Select(p => "Custom TCP " + p));
     }
 
     private static bool GetBool(JsonElement element, string name) =>
