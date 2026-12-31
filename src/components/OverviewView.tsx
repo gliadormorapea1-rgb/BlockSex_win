@@ -55,8 +55,8 @@ export function OverviewView({
       enabled: policy.vpn.killTunnelInterfaces,
     },
     {
-      title: 'سياسات المتصفحات (Registry & Firefox)',
-      desc: 'سياسات المتصفحات لم تُوصل إلى Windows بعد',
+      title: 'سياسات المتصفحات (Chrome & Edge)',
+      desc: 'تُطبّق خدمة Windows السياسات المُدارة وتعيد تأكيدها دوريًا للمتصفحات المدعومة',
       enabled: policy.vpn.blockDohDot || policy.vpn.blockBrowserVpnFlags,
     },
     {
@@ -72,8 +72,8 @@ export function OverviewView({
     {
       title: 'مصادقة المشرف على مستوى الخدمة',
       desc: policy.adminAuth.hasPassword
-        ? 'بيانات كلمة المرور القديمة بالواجهة غير معتمدة؛ تخزين DPAPI والتحقق داخل الخدمة لم يُنفذا بعد'
-        : 'مصادقة الخدمة لم تُجهز بعد',
+        ? 'يتم التحقق داخل خدمة Windows وتخزين مُتحقق كلمة المرور باستخدام DPAPI'
+        : 'لم يتم إعداد كلمة مرور المشرف بعد',
       enabled: policy.adminAuth.hasPassword,
     },
   ];
@@ -116,10 +116,10 @@ export function OverviewView({
               <span className="tabular-nums">الإصدار {policy.version}</span>
             </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] [text-wrap:balance]">
-              منصة حماية Windows بمحرك أصلي قيد التطوير
+              منصة حماية Windows بمحرك أصلي يعمل في الخلفية
             </h1>
             <p className="mt-2 text-sm text-[#475569] dark:text-[#CBD5E1] max-w-2xl leading-relaxed">
-              تُحفظ الإعدادات في الواجهة حاليًا. لن تُعتبر القاعدة مطبقة على Windows إلا بعد اتصال المحرك الأصلي وتنفيذها بنجاح.
+              تُرسل السياسات إلى خدمة Windows المستقلة بعد تسجيل دخول المشرف. لا تُعد القاعدة مطبقة إلا إذا أكد المحرك نجاح تنفيذها.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2 max-w-md">
               <label
