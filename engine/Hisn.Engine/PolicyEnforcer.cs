@@ -34,6 +34,7 @@ public sealed class PolicyEnforcer
     private JsonElement _appRules;
     private JsonElement _schedules;
     private JsonElement _exceptions;
+    private bool _enforceDomains;
 
     public string[] BlockedDomains { get { lock (_sync) return _blockedDomains.ToArray(); } }
 
@@ -51,6 +52,7 @@ public sealed class PolicyEnforcer
         var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasVpnPolicy = root.TryGetProperty("vpn", out var vpnPolicy) && vpnPolicy.ValueKind == JsonValueKind.Object;
         var enforceDomains = hasVpnPolicy && vpnPolicy.TryGetProperty("enforceDnsSinkhole", out var dnsToggle) && dnsToggle.ValueKind == JsonValueKind.True;
+        _enforceDomains = enforceDomains;
         _siteRules = root.TryGetProperty("sites", out var siteArray) && siteArray.ValueKind == JsonValueKind.Array ? siteArray.Clone() : default;
         _appRules = root.TryGetProperty("apps", out var appArray) && appArray.ValueKind == JsonValueKind.Array ? appArray.Clone() : default;
         _schedules = root.TryGetProperty("schedules", out var scheduleArray) && scheduleArray.ValueKind == JsonValueKind.Array ? scheduleArray.Clone() : default;
@@ -186,7 +188,7 @@ public sealed class PolicyEnforcer
             var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var executables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var scheduleActive = IsBlockingScheduleActive(_schedules, DateTime.Now);
-            foreach (var site in _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
+            foreach (var site in _enforceDomains && _siteRules.ValueKind == JsonValueKind.Array ? _siteRules.EnumerateArray() : Enumerable.Empty<JsonElement>())
             {
                 if (!GetBool(site, "enabled") || IsTemporarilyExcepted(site, "site")) continue;
                 var mode = GetString(site, "mode");
