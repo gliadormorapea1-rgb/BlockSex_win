@@ -93,16 +93,13 @@
 ; If setup is cancelled, or uninstall is cancelled before service removal,
 ; restore the installed service instead of leaving protection stopped.
 Function .onGUIEnd
-  IfFileExists "$INSTDIR\resources\engine\Hisn.Engine.exe" 0 hisn_gui_end
+  ; If setup is cancelled, a missing service is harmless; a present one is restarted.
   nsExec::ExecToLog '"$SYSDIR\sc.exe" start HisnWindowsEngine'
   Pop $0
-hisn_gui_end:
 FunctionEnd
 
 !macro customUnInit
-  ; Restore service availability if an uninstall attempt is cancelled.
-  IfFileExists "$INSTDIR\resources\engine\Hisn.Engine.exe" 0 hisn_uninit_end
+  ; A successful uninstall has already deleted the service; a cancelled one must restore it.
   nsExec::ExecToLog '"$SYSDIR\sc.exe" start HisnWindowsEngine'
   Pop $0
-hisn_uninit_end:
 !macroend
