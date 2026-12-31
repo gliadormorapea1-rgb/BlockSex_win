@@ -159,7 +159,7 @@ public sealed class BrowserPolicyManager(ILogger<BrowserPolicyManager> logger)
     private void ApplyChromiumExtensionPolicy(RegistryKey key)
     {
         var original = key.GetValue(BackupPrefix + "ExtensionInstallBlocklist_Data") as string[] ?? [];
-        var managed = _blockVpnExtensions ? ChromeVpnExtensionIds : [];
+        IEnumerable<string> managed = _blockVpnExtensions ? ChromeVpnExtensionIds : Array.Empty<string>();
         var combined = original.Concat(managed).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (combined.Length > 0) key.SetValue("ExtensionInstallBlocklist", combined, RegistryValueKind.MultiString);
         else key.DeleteValue("ExtensionInstallBlocklist", false);
