@@ -58,26 +58,28 @@
           "arch": [
             "x64"
           ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
         }
       ]
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "حصن ويندوز"
+      "shortcutName": "حصن ويندوز",
+      "allowElevation": true,
+      "include": "installer/installer.nsh"
     },
-    "portable": {
-      "artifactName": "${productName}-${version}-portable.${ext}"
-    },
-    "artifactName": "${productName}-${version}-setup.${ext}"
+    "artifactName": "${productName}-${version}-setup.${ext}",
+    "extraResources": [
+      {
+        "from": "engine/publish",
+        "to": "engine",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   }
 }
