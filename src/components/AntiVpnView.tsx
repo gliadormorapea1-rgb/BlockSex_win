@@ -328,7 +328,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
             منافذ البروكسي الإضافية المحظورة (TCP)
           </h2>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">
-            تُضاف تلقائيًا إلى مجموعة <span className="font-mono-ltr">HisnWindowsGuard</span> في Windows Firewall.
+            تطبقها خدمة Windows داخل مجموعة <span className="font-mono-ltr">HisnWindows VPN Guard</span> في Windows Firewall.
           </p>
           <div className="flex gap-2 mb-3">
             <input
@@ -380,7 +380,7 @@ export function AntiVpnView({ policy, onUpdatePolicy, onNotify }: AntiVpnViewPro
             بادئات محولات النفق المحظورة
           </h2>
           <p className="text-xs text-[#64748B] dark:text-[#94A3B8] mt-1 mb-3">
-            يتم تعطيل أي محول شبكة (NetAdapter) يبدأ اسمه بإحدى هذه البادئات فور ظهوره.
+            هذه بادئات محفوظة ضمن السياسة فقط؛ التعطيل التلقائي لمحولات الشبكة غير مطبق في هذا الإصدار.
           </p>
           <div className="flex gap-2 mb-3">
             <input
