@@ -382,6 +382,7 @@ export default function App() {
               policy={policy}
               engineConnected={engineStatus.ok}
               engineVersion={engineStatus.engineVersion}
+              administratorPasswordConfigured={engineStatus.administratorPasswordConfigured}
             />
           )}
         </main>
