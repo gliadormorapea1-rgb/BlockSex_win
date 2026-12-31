@@ -23,6 +23,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
         "HisnWindows", "Policy", "engine-settings.bin");
     private JsonElement _vpnPolicy;
+    private bool _hasPersistedSettings;
     private bool _allowlistMode;
     private string[] _allowlistDomains = [];
     private bool _blockVpnExtensions;
@@ -35,12 +36,22 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         logger.LogInformation("Hisn Windows Engine started.");
 
         LoadPersistedSettings();
-        _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains,
-            _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
-        if (_vpnPolicy.ValueKind == JsonValueKind.Object)
-            await _vpnFirewall.ApplyAsync(_vpnPolicy, stoppingToken);
-        if (_familyDnsEnabled)
-            await _familyDns.ApplyAsync(true, stoppingToken);
+        if (_hasPersistedSettings)
+        {
+            _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains,
+                _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
+            if (_vpnPolicy.ValueKind == JsonValueKind.Object)
+                await _vpnFirewall.ApplyAsync(_vpnPolicy, stoppingToken);
+            if (_familyDnsEnabled)
+                await _familyDns.ApplyAsync(true, stoppingToken);
+        }
+        else
+        {
+            // Older installations have no persisted engine-settings snapshot.
+            // Leave their already-applied browser/DNS/firewall policy artifacts
+            // untouched until the desktop app sends a fresh applyPolicy command.
+            logger.LogInformation("No persisted engine settings found; leaving existing machine policy artifacts untouched.");
+        }
         var policyTask = ReassertBrowserPoliciesAsync(stoppingToken);
         var enforcementTask = _policyEnforcer.ReassertAsync(stoppingToken);
         var activeClients = new ConcurrentDictionary<int, Task>();
@@ -126,7 +137,11 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
         try
         {
             while (await timer.WaitForNextTickAsync(ct))
-                _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
+            {
+                if (_hasPersistedSettings)
+                    _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains,
+                        _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -278,6 +293,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _blockDoh = vpnPolicy.ValueKind == JsonValueKind.Object &&
                     vpnPolicy.TryGetProperty("blockDohDot", out var dohToggle) && dohToggle.ValueKind == JsonValueKind.True;
                 _vpnPolicy = vpnPolicy.ValueKind == JsonValueKind.Object ? vpnPolicy.Clone() : default;
+                _hasPersistedSettings = true;
                 SavePersistedSettings();
                 _browserPolicies.SetPolicy(_policyEnforcer.BlockedDomains, _allowlistMode, _allowlistDomains, _blockVpnExtensions, _familyDnsEnabled, _blockBrowserProxy, _blockDoh);
                 var familyDnsResult = await _familyDns.ApplyAsync(_familyDnsEnabled, ct);
@@ -294,6 +310,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 _blockBrowserProxy = false;
                 _blockDoh = true;
                 _vpnPolicy = default;
+                _hasPersistedSettings = true;
                 SavePersistedSettings();
                 _browserPolicies.RestoreManagedPolicies();
                 await _vpnFirewall.ClearAsync(ct);
@@ -355,6 +372,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
             var saved = JsonSerializer.Deserialize<EngineSettingsSnapshot>(payload);
             CryptographicOperations.ZeroMemory(payload);
             if (saved is null) return;
+            _hasPersistedSettings = true;
             _allowlistMode = saved.AllowlistMode;
             _allowlistDomains = saved.AllowlistDomains ?? [];
             _blockVpnExtensions = saved.BlockVpnExtensions;
@@ -392,6 +410,7 @@ public sealed class EngineWorker(ILogger<EngineWorker> logger, ILogger<BrowserPo
                 FileSystemRights.FullControl, AccessControlType.Allow));
             new FileInfo(temporaryPath).SetAccessControl(fileSecurity);
             File.Move(temporaryPath, _settingsPath, overwrite: true);
+            _hasPersistedSettings = true;
             CryptographicOperations.ZeroMemory(payload);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidOperationException)
