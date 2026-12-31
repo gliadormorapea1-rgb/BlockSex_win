@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("hisnEngine", Object.freeze({
   getStatus: () => ipcRenderer.invoke("hisn-engine:status"),
   setPassword: (password) => ipcRenderer.invoke("hisn-engine:set-password", password),
   verifyPassword: (password) => ipcRenderer.invoke("hisn-engine:verify-password", password),
+  applyPolicy: (policy, sessionToken) => ipcRenderer.invoke("hisn-engine:apply-policy", policy, sessionToken),
   blockIp: (ip, password, sessionToken) => ipcRenderer.invoke("hisn-engine:block-ip", ip, password, sessionToken),
   unblockIp: (ip, password, sessionToken) => ipcRenderer.invoke("hisn-engine:unblock-ip", ip, password, sessionToken)
 }));
