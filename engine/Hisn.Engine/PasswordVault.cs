@@ -48,6 +48,32 @@ public sealed class PasswordVault
         }
     }
 
+    public bool ChangePassword(string currentPassword, string newPassword)
+    {
+        ValidatePassword(newPassword);
+        lock (_sync)
+        {
+            if (!Verify(currentPassword)) return false;
+            EnsureProtectedDirectory();
+            var salt = RandomNumberGenerator.GetBytes(SaltBytes);
+            var hash = Rfc2898DeriveBytes.Pbkdf2(newPassword, salt, Iterations, HashAlgorithmName.SHA256, HashBytes);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(new CredentialRecord(
+                Convert.ToBase64String(salt), Convert.ToBase64String(hash), Iterations));
+            try
+            {
+                var protectedPayload = ProtectedData.Protect(payload, null, DataProtectionScope.LocalMachine);
+                WriteProtectedFile(protectedPayload);
+                return true;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(payload);
+                CryptographicOperations.ZeroMemory(hash);
+                CryptographicOperations.ZeroMemory(salt);
+            }
+        }
+    }
+
     public bool Verify(string password)
     {
         lock (_sync)
@@ -133,8 +159,7 @@ public sealed class PasswordVault
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             FileSystemRights.FullControl, AccessControlType.Allow));
         new FileInfo(temp).SetAccessControl(security);
-        if (File.Exists(_file)) File.Delete(_file);
-        File.Move(temp, _file);
+        File.Move(temp, _file, overwrite: true);
     }
 
     private sealed record CredentialRecord(string Salt, string Hash, int Iterations);
