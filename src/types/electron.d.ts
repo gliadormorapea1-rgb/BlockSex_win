@@ -14,6 +14,7 @@ declare global {
       }>;
       setPassword: (password: string) => Promise<{ ok: boolean; configured?: boolean; sessionToken?: string; error?: string }>;
       verifyPassword: (password: string) => Promise<{ ok: boolean; valid?: boolean; sessionToken?: string; error?: string }>;
+      applyPolicy: (policy: { sites: unknown[]; apps: unknown[] }, sessionToken: string) => Promise<{ ok: boolean; blockedDomains?: number; blockedExecutables?: number; error?: string }>;
       blockIp: (ip: string, password?: string, sessionToken?: string) => Promise<{
         ok: boolean;
         ip?: string;
