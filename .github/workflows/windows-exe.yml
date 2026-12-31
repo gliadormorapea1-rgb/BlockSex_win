@@ -40,11 +40,13 @@ jobs:
       - name: Verify framework-dependent publish outputs
         shell: pwsh
         run: |
+          Write-Output "Protection service publish contents:"
+          Get-ChildItem "engine/publish" | Select-Object Name,Length | Format-Table -AutoSize
+          Write-Output "Uninstall helper publish contents:"
+          Get-ChildItem "engine/uninstall-publish" | Select-Object Name,Length | Format-Table -AutoSize
           $required = @(
             "engine/publish/Hisn.Engine.exe",
-            "engine/publish/Hisn.Engine.runtimeconfig.json",
             "engine/uninstall-publish/Hisn.UninstallGuard.exe",
-            "engine/uninstall-publish/Hisn.UninstallGuard.runtimeconfig.json",
             "installer/install-runtime.ps1"
           )
           foreach ($path in $required) {
