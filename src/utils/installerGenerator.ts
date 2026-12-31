@@ -71,7 +71,7 @@ function buildFirewallRulesPs1(policy: HisnPolicy): string {
     );
   }
 
-  const blockedIps = Array.from(new Set((vpn.blockedIps || []).map((ip) => ip.trim()).filter((ip) => { const parts = ip.split('.'); return parts.length === 4 && parts.every((part) => /^\\d{1,3}$/.test(part) && Number(part) <= 255); })));
+  const blockedIps = Array.from(new Set((vpn.blockedIps || []).map((ip) => ip.trim()).filter((ip) => { const parts = ip.split('.'); return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255); })));
   if (blockedIps.length > 0) {
     lines.push(`New-NetFirewallRule -DisplayName "Hisn Block Custom IPs" -Group $group -Direction Outbound -Action Block -RemoteAddress @(${blockedIps.map((ip) => `"${ip}"`).join(',')}) -Profile Any | Out-Null`);
   }
@@ -149,7 +149,7 @@ New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 
 # فك أي قفل سابق قبل التحديث
 foreach ($oldFile in @(
-  "$env:SystemRoot\\System32\\drivers\\etc\\hosts",
+  "$env:SystemRoot\\System32\drivers\\etc\\hosts",
   (Join-Path $root "policy.json"),
   (Join-Path $root "hosts.hisn"),
   (Join-Path $root "hisn-daemon.ps1"),
@@ -205,11 +205,11 @@ if ($p -and $p.vpn.enforceWindowsFirewall) {
   }
 }
 if ($p -and $p.tamper.preventHostsEdit -and (Test-Path "C:\\ProgramData\\HisnWindows\\hosts.hisn")) {
-  $h1 = (Get-FileHash -Path "$env:SystemRoot\\System32\\drivers\\etc\\hosts" -Algorithm SHA256).Hash
+  $h1 = (Get-FileHash -Path "$env:SystemRoot\\System32\drivers\\etc\\hosts" -Algorithm SHA256).Hash
   $h2 = (Get-FileHash -Path "C:\\ProgramData\\HisnWindows\\hosts.hisn" -Algorithm SHA256).Hash
   if ($h1 -ne $h2) {
     Set-HisnFileLock -Enable $false
-    Copy-Item -Path "C:\\ProgramData\\HisnWindows\\hosts.hisn" -Destination "$env:SystemRoot\\System32\\drivers\\etc\\hosts" -Force
+    Copy-Item -Path "C:\\ProgramData\\HisnWindows\\hosts.hisn" -Destination "$env:SystemRoot\\System32\drivers\\etc\\hosts" -Force
     ipconfig /flushdns | Out-Null
     if ($p.tamper.immutableConfigs) { Set-HisnFileLock -Enable $true }
   }
